@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>보정스튜디오</string>
+	<key>CFBundleExecutable</key>
+	<string>BojeongStudio</string>
+	<key>CFBundleIconFile</key>
+	<string>Gyeol</string>
+	<key>CFBundleIdentifier</key>
+	<string>studio.gyeol.retouch</string>
+	<key>CFBundleName</key>
+	<string>보정스튜디오</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.2.0</string>
+	<key>CFBundleVersion</key>
+	<string>3</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>선택한 계정의 공식 로그인 창을 터미널에서 열고, 요청한 보정을 Photoshop에서 처리합니다.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>

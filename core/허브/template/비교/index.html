@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비너스 1219_2 · 상품 검수</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#131416;color:#eaecee;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;height:100dvh;display:flex;flex-direction:column}
+header,footer,section{background:#222326;padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{border-bottom:1px solid #35363a}h1{font-size:15px;letter-spacing:.035em;margin:0 20px 0 0}button,select,input{font:inherit;color:inherit;background:#303236;border:1px solid #44464b;border-radius:7px;cursor:pointer;padding:6px 12px;min-height:32px}
+button:hover{background:#43464a}button.on{background:#c6ded5;border-color:#c6ded5;color:#10201a}nav{display:flex;gap:5px}input{width:96px;cursor:text}small,#count{font-size:12px;color:#b5bac1}a{color:#b2cbc2;text-underline-offset:4px}
+section{justify-content:center;padding:7px 10px;background:#1c1d20}main{display:flex;min-height:0;flex:1;gap:2px}figure[hidden]{display:none}figure{margin:0;position:relative;flex:1;overflow:hidden;background:#101113;cursor:zoom-in;touch-action:none;user-select:none}figcaption{position:absolute;left:10px;top:9px;background:#141517ba;border-radius:5px;color:#fff;padding:4px 10px;font-size:12px}img{width:100%;height:100%;position:absolute;object-fit:contain;pointer-events:none}
+footer{font-size:13px;justify-content:space-between;border-top:1px solid #393b3d}#meta{color:#c4ded4}#position{min-width:48px;text-align:center}#status{color:#dfa98c}#jump{margin-left:auto}
+@media(max-width:810px){header,footer,section{padding:6px;gap:5px}h1,small,#jump{display:none}body{font-size:12px}button,select,input{padding:4px 7px}figcaption{left:4px;top:3px}}
+#tools{border-top:1px solid #33373b;padding:6px 10px;gap:6px;flex-wrap:wrap}
+#tools button{font-size:13px;padding:4px 10px}button:disabled{opacity:.45;cursor:default}
+#pen::before{content:"";display:inline-block;background:#ff4545;border-radius:50%;width:9px;height:9px;margin-right:7px}
+#pen.on{background:#672e32;border-color:#e76969;color:white}
+#brush{padding:0;width:86px;accent-color:#e96767;min-height:22px}
+#memo{width:clamp(120px,20vw,320px);font-size:13px;cursor:text;padding:5px 9px}
+#tools label{display:flex;align-items:center;gap:5px;color:#d7d8da;font-size:12px}
+#weight{min-width:30px}#saved{color:#c4ded4;font-size:12px}#saved.warn,#clearAll:not(:disabled){color:#ffb6ac}
+#clearAll{margin-left:5px}#tools [hidden]{display:none}
+figure svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+figcaption{pointer-events:none}body.drawing figure{cursor:crosshair!important}
+dialog{background:#242629;color:#fafafa;max-width:min(90vw,390px);border:1px solid #505357;border-radius:14px;padding:22px}
+dialog::backdrop{background:#0009}dialog p{font-size:14px;line-height:1.65;color:#d9dcdf}dialog form{display:flex;gap:8px;justify-content:flex-end}#confirmClear{background:#ab3939;color:white}
+@media(max-width:750px){#tools{gap:4px}#tools button{padding:3px 7px}#brush{width:56px}}
+#desk{display:flex;flex:1;min-height:0}main,figure{min-width:0}#review{border-left:1px solid #393b3d;width:232px;overflow:auto;padding:15px 13px;background:#1c1e20;font-size:13px;flex-shrink:0;color:#ededed}
+#review .between{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px}
+#review span,.hint{font-size:11px;color:#bfc6c9}#review strong{font-size:16px;font-weight:600;letter-spacing:.02em}
+#review button,#queue{font-size:12px;border-radius:6px;padding:4px 8px;min-height:28px}
+#regions{display:grid;gap:3px}.zone{display:flex;align-items:center;gap:6px}.zone button{text-align:left;flex:1;background:#26292b;border:1px solid #36393a}.zone input{width:16px;height:16px;min-height:0;accent-color:#9cd7bf;cursor:pointer}
+#review progress{height:5px;accent-color:#a9dccb;width:100%;display:block;margin:8px 0}
+.line{height:1px;background:#383b3c;margin:13px 0}#review .on{background:#bde3d2;color:#10251b;border-color:#bde3d2}
+#askCard{background:#352e22;color:#f9dfae;padding:9px;margin-top:10px;border-radius:7px;line-height:1.6}#askCard p{margin:4px 0 8px;font-size:12px}#review #askCard button,#flag.on{background:#e8c385;border:0;color:#271b0d}
+#qitems{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-height:124px;overflow:auto}#review #qitems button{padding:2px 4px;font-variant-numeric:tabular-nums}
+#csv{width:100%;margin:11px 0 8px}header{padding:7px 12px}#groups button{padding:4px 9px}#groups{flex-wrap:wrap}#groups button:has(+button){margin-right:0}#jump{white-space:nowrap}#questions{color:#f4d29f}
+section{padding:5px 8px}#tools{padding:4px 7px}footer{gap:4px;padding:6px 12px;font-size:12px}#meta{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+@media(max-width:1050px){#groups button{padding:3px 6px}h1,#jump{display:none}#review{width:205px}}
+@media(max-width:760px){#review{position:absolute;right:0;top:25%;bottom:0;z-index:5;width:218px;box-shadow:0 0 16px #0006}#groups{gap:2px}#tools #memo{width:130px}header,section,#tools{gap:4px}#modes{flex-wrap:wrap}#modes button{padding:3px 5px}#tools label,#saved,#meta{display:none}}
+#regions .phase::before{content:attr(data-title);display:block;grid-column:1/-1;color:#bde3d2;font-size:11px;font-weight:600;letter-spacing:.04em;margin:6px 0 2px}
+#regions .phase{display:grid;grid-template-columns:1fr 18px;gap:4px}
+#pinTools{margin-bottom:9px}#review #pinTools button,#circled{color:#fee4c0;border-color:#706150}
+#review #pinTools button{width:48%;padding-inline:3px}
+#review #regions .zone button{line-height:1.24}
+@media(max-width:1360px){#jump{display:none}header{gap:6px}h1{font-size:13px;margin-right:2px}#groups button{padding-inline:6px}}
+.note8{display:flex;justify-content:space-between;font-size:12px;padding:5px 0 9px}#modes{flex-wrap:wrap}
+@media(max-width:1100px){#modes button{font-size:12px;padding:4px 6px}section{flex-wrap:wrap}}
+#review{width:clamp(274px,22vw,330px);padding:17px;word-break:keep-all;background:#1b1d20}#review[hidden],#review [hidden]{display:none}#review #titleCut{font-variant-numeric:tabular-nums;color:#eee;font-size:15px}#review #suggest{padding:13px 0 2px}#suggest h2{font-size:17px;margin:4px 0 7px;letter-spacing:-.035em}#suggest p{color:#c9cccf;line-height:1.62;margin:6px 0 11px}#review #suggest .tag{font-size:12px;color:#a6dcc8;font-weight:600}#review #suggest .opt{display:flex;width:100%;align-items:center;text-align:left;gap:9px;margin:6px 0;padding:10px;background:#24272a;color:#ebedee;border:1px solid #404347;font-size:13px;line-height:1.42}#review #suggest .opt:before{content:"";flex:none;width:11px;height:11px;border-radius:50%;border:1px solid #878d91}#review #suggest .opt:hover{border-color:#9ccbb9}#review #suggest .opt[aria-pressed=true]{border-color:#93cfbb;background:#213f37;color:#e3fff4}#review #suggest .opt[aria-pressed=true]:before{background:#aeefcf;box-shadow:inset 0 0 0 3px #213f37;border-color:#aeefcf}#review .focus{background:transparent;color:#b9e6d4;border:1px solid #527669;margin-bottom:5px}#review #resetChoice{background:transparent;border:0;color:#bfc6c9;text-decoration:underline;text-underline-offset:3px}#sync{font-size:12px;color:#a7dfc7}#sync.warn{color:#ffcca1}#qitems{grid-template-columns:repeat(4,1fr);max-height:185px}#qitems button.picked:not(.on){border-color:#739a8d;color:#b5e3d1}#review #nextQ{background:#bde3d2;color:#10251b}#review #queue{max-width:72%}#review .hint{line-height:1.7}#review #flag.on{color:#201606}#questions{color:#bbe5d3}
+@media(max-width:760px){#review{width:min(88vw,304px);top:17%;padding:13px}}
+#positions{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}#positions button{font-size:12px;padding:5px 7px}#suggest .opt{white-space:normal}#liquidBar[hidden],#four[hidden],#liquidRing[hidden],#liquidPaper[hidden]{display:none!important}
+#liquidBar{border-top:1px solid #364943;flex-wrap:wrap;gap:6px 11px;font-size:12px;background:#192623;padding:7px 12px}
+#liquidBar label{display:flex;align-items:center;gap:4px}#liquidBar input{width:78px;accent-color:#8ed9b9;padding:0;cursor:pointer}
+#liquidBar output{width:37px;text-align:right}#liquidBar button,#liquidBar select{padding:4px 8px}
+#liqReport{color:#b4e4cf}#liqApply:enabled{background:#b9f2cc;color:#16271e;font-weight:700}#liqTag,#four{color:#a4e9cd}#four.on{color:#14392c}
+#liquidPaper{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}#liquidRing{position:absolute;transform:translate(-50%,-50%);border:1px solid white;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0006;border-radius:50%;z-index:4;pointer-events:none}
+#liquidRing::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3px;height:3px;background:white;box-shadow:0 0 1px #000}
+.liquid{cursor:none!important}.liquid figcaption{visibility:hidden}.liquid::after{content:'4  리퀴파이 · ' attr(data-base) ' 기준';position:absolute;top:10px;left:10px;z-index:3;background:#15251fcb;color:#c4eed9;border-radius:4px;padding:4px 10px;font-size:12px;pointer-events:none}
+#liquidBar button:disabled{opacity:.48;cursor:default}.liqTip{color:#aebfb9}body:has(.liquid) #tools{display:none!important}
+@media(max-width:900px){#liquidBar input{width:56px}#liquidBar{gap:4px}.liqTip{display:none}}body main figure.wheelPan{cursor:grabbing!important}
+figure.wheelPan #liquidRing{display:none}
+#pen::before{background:var(--ink,#ff2929)}
+#pen.on{border-color:var(--ink);background:#363940;color:#fff}
+.inkColors{display:inline-flex;align-items:center;gap:4px;padding-inline:2px;flex:none}
+.inkColors button{box-sizing:border-box;position:relative;width:25px;height:25px;padding:0!important;min-width:0;min-height:0;border-radius:50%;border:2px solid transparent;background:var(--ink) padding-box;box-shadow:inset 0 0 0 1px #ffffff52;cursor:pointer}
+.inkColors button:hover{background:var(--ink) padding-box;border-color:#ffffff77}
+.inkColors button[aria-pressed=true]{border-color:#fff;box-shadow:inset 0 0 0 2px #1b1c21}
+.inkColors button[aria-pressed=true]::after{content:"";position:absolute;inset:4px auto auto 8px;width:4px;height:8px;transform:rotate(45deg);border:solid white;border-width:0 2px 2px 0;filter:drop-shadow(0 1px 1px #0007)}
+.inkColors button[value="#ffda28"]::after{border-color:#251e06}
+#desk main{position:relative}
+main>.reviewMemo{position:absolute;z-index:4;right:10px;bottom:10px;box-sizing:border-box;display:flex;align-items:flex-start;gap:10px;padding:9px 12px;width:min(315px,calc(100% - 20px));border:1px solid #ffffff38;border-radius:10px;color:#e3e8ee;background:#191c21ed;box-shadow:0 3px 14px #0004;cursor:text;font:600 12px/20px -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}
+main>.reviewMemo:focus-within{border-color:#a5cfff;background:#171b21}
+main>.reviewMemo #memo{box-sizing:border-box;min-width:0;flex:1;width:100%;min-height:20px;max-height:min(100px,22vh);padding:0 0 0 10px;border:0;border-left:1px solid #ffffff40;border-radius:0;resize:none;outline:none;overflow:auto;overscroll-behavior:contain;color:white;background:none;cursor:text;font:400 14px/20px -apple-system,BlinkMacSystemFont,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+main>.reviewMemo #memo::placeholder{color:#acb3be}
+@media(max-width:620px){main>.reviewMemo{right:6px;bottom:6px;width:min(260px,calc(100% - 12px));padding:6px 9px}}
+#eraser{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#eraser[aria-pressed=true]{background:#ffd6af;border-color:#ffbd80;color:#301f12}
+#eraser kbd{font:600 11px/15px ui-monospace,Menlo,monospace;border:1px solid currentColor;padding:0 4px;border-radius:4px;opacity:.85}
+body main figure.inkErasing:not(.wheelPan):not(.liquid),body main#stage.inkErasing:not(.drag){cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ccircle cx='6' cy='18' r='4' fill='none' stroke='black' stroke-width='3'/%3E%3Ccircle cx='6' cy='18' r='4' fill='none' stroke='white' stroke-width='1.5'/%3E%3Cpath d='M5 11L15 1L23 9L13 19Z' fill='%23ffd6af' stroke='%23262220' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M10 6L18 14' stroke='%23262220' stroke-width='1.5'/%3E%3C/svg%3E") 6 18,crosshair!important}
+</style></head><body>
+<header><a href="../../검수.html" style="white-space:nowrap;color:#b9e6d3;font-size:13px">비너스 목록</a><h1>비너스　1219_2</h1><nav id="groups"></nav><button id="prev" aria-label="이전">‹</button><select id="pick" aria-label="사진 선택"></select><button id="next" aria-label="다음">›</button>
+<span id="count"></span><input type="search" maxlength="3" inputmode="numeric" placeholder="사진 번호" id="search"><span id="matches"></span><span id="status"></span><button id="circled">내 표시</button><button id="questions" style="display:none">제안</button><button id="openPanel" aria-controls="review">검수창</button><a id="jump" href="../../검수.html">19컷 목록</a></header>
+<section><nav id="modes"></nav><button hidden id="liquify" title="2번 또는 3번에서 해당 사진으로 시작합니다">리퀴파이</button><button hidden id="four">4 리퀴 시안</button><button id="minus">−</button><span id="position"></span><button id="plus">+</button><button id="fit">맞춤</button><button id="pixel" title="원본 해상도에서 실제 픽셀로 확인">100% 실측</button><button id="fullsize" aria-pressed="false" title="세 버전을 원본 해상도로 불러옵니다">고해상도</button></section>
+<section id="tools" aria-label="펜 도구">
+<button id="pen" aria-pressed="false" title="펜 켜기 또는 끄기 (B)">펜</button><button id="eraser" type="button" aria-pressed="false" aria-keyshortcuts="e" title="클릭하거나 드래그해 닿은 선 전체 지우기 (E)">지우개 <kbd>E</kbd></button>
+<label>굵기 <input id="brush" type="range" min="2" max="32" value="5"><output id="weight" for="brush">5px</output></label>
+<button id="undo" title="마지막 표시 되돌리기 (⌘Z)" disabled>되돌리기</button>
+<button id="hide" aria-pressed="false" title="표시 숨기기 또는 보이기 (H)">숨기기</button>
+<button id="clear" disabled>이 컷 지우기</button>
+<button id="clearAll" disabled>전체 지우기</button>
+<button id="restore" hidden>전체 지우기 취소</button>
+<textarea id="memo" rows="1" maxlength="300" aria-label="현재 컷 수정 메모" placeholder="메모 입력" autocomplete="off"></textarea>
+<button id="penDownload" title="이 프로젝트의 전체 펜 선과 메모를 JSON으로 내려받습니다">펜 기록 ↓</button>
+<button id="penLink" disabled>펜 자동저장 연결</button>
+<span id="penFileState" role="status" style="font-size:12px"></span>
+<span id="saved" role="status">표시 불러오는 중</span>
+</section>
+<dialog id="eraseDialog" aria-labelledby="askTitle">
+<strong id="askTitle">펜 표시를 모두 지울까요?</strong>
+<p>의상 3개 상품에서 표시한 <b id="markedCount"></b>의 펜 선을 모두 지웁니다. 메모와 사진은 그대로 유지됩니다.</p>
+<form method="dialog"><button value="cancel" autofocus>취소</button><button id="confirmClear" value="erase">전체 지우기</button></form>
+</dialog>
+<section id="liquidBar" hidden>
+<b id="liqTag">4번 시안</b>
+<select id="liqType" aria-label="브러시 종류"></select>
+<label title="사진 너비 기준 반경 · [ ]">반경 <input id="liqRadius" type="range" min="2" max="300" value="60"><output id="liqRadN"></output></label>
+<label>세기 <input id="liqPressure" type="range" min="5" max="100" value="60"><output id="liqPN"></output></label>
+<label>전체 <input id="liqGain" type="range" min="0" max="100" value="100"><output id="liqGainN"></output></label>
+<button id="liqUndo" title="⌘Z">되돌리기</button><button id="liqRedo" title="⇧⌘Z">다시</button>
+<button id="liqReset">시안 비우기</button>
+<select id="liqArea" title="학습 부위" aria-label="학습 부위"><option value="auto">부위 자동</option><option value="shoulder">승모근·어깨</option><option value="arm">팔</option><option value="waist">허리·복부</option><option value="fabric">의상</option><option value="background">배경</option><option value="other">기타</option></select>
+<button id="liqApply" disabled>최종본 적용</button>
+<span id="liqReport" role="status"></span>
+<span class="liqTip">[ ] 크기 · 휠 버튼 또는 Shift 드래그 이동 · Esc 종료 · 적용한 시안은 브랜드별 최우선 학습</span></section><div id="desk"><main><figure><img id="a" alt="원본"><figcaption>원본</figcaption></figure><figure><img id="p" alt="직전 수정본"><figcaption>직전 수정본</figcaption></figure><figure><img id="m" alt="최종 수정본"><figcaption>최종 수정본</figcaption></figure></main><aside id="review" aria-label="사진별 수정 제안">
+<div class="between"><strong id="titleCut"></strong><button id="collapse" aria-label="검수창 닫기">닫기</button></div>
+<div id="suggest"></div>
+<div id="positions"></div><div role="status" id="sync" style="display:none"></div>
+<div class="line"></div>
+<div style="display:none"><div class="between"><b>수정 제안</b><span id="progress"></span></div>
+<progress id="bar" value="0" max="19"></progress>
+<div class="between"><button id="prevQ">‹ 이전 제안</button><button id="nextQ">다음 미선택 ›</button></div>
+</div><div class="between"><select id="queue" aria-label="목록 필터"><option value="edited">전체 목록</option><option value="pinned">대표 컷</option><option value="pen">펜·메모</option><option value="flag">재검 표시</option></select><span id="qcount"></span></div>
+<div id="pinTools" hidden><button id="prevPin">‹ 이전 컷</button> <button id="nextPin">다음 컷 ›</button></div>
+<div id="qitems"></div>
+<div class="between" style="margin:14px 0"><button id="flag">재검 표시</button><button id="export" style="display:none">선택 내역 ↓</button></div>
+<div class="note8"><a href="../../검수.html">비너스 목록</a><a href="../작업기록.csv" download="비너스_작업기록.csv">작업 기록 ↓</a></div>
+
+</aside></div>
+<footer><span id="meta"></span><small>← → 컷 이동　·　↑ ↓ 폴더별 마지막 컷　·　1~3 버전　·　[ ] 부위　·　R 재검　·　스페이스바 1 ↔ 3　·　+ / − 확대·축소　·　휠 확대　·　왼쪽 또는 휠 버튼 드래그로 이동　·　B 펜　·　E 지우개　·　⌘Z 되돌리기　·　H 숨기기　·　Shift 드래그 이동</small></footer>
+<script src="../portable.js?v=local2"></script><script src="areas.js?v=shape5"></script><script src="suggest.js?v=shape5"></script><script src="items.js?v=shape5"></script><script>
+const $=id=>document.getElementById(id),panes=[...document.querySelectorAll('figure')],modes=['1 촬영본','2 직전 완성본','3 새 보정본 _2'],groups=[...new Set(items.map(t=>t.g))];
+let row,subset,mode=2,z=1,tx=0,ty=0,start,ink;
+function btn(id,txt,fn,on){let b=document.createElement('button');b.textContent=txt;b.onclick=fn;b.className=on?'on':'';$(id).append(b)}
+function draw(){if(!row)return;let el=panes.find(f=>!f.hidden),s=Math.min(el.clientWidth/row.w,el.clientHeight/row.h);let w=row.w*s,h=row.h*s;tx=Math.max(-.5+.5/z,Math.min(.5-.5/z,tx));ty=Math.max(-.5+.5/z,Math.min(.5-.5/z,ty));
+for(let f of panes){f.style.cursor=z>1?'grab':'zoom-in';f.firstElementChild.style.transform='translate('+tx*w*z+'px,'+ty*h*z+'px) scale('+z+')'}
+$('position').textContent=Math.round(z*100)+'% 확대';ink?.align();window.lq?.schedule()}
+function zoom(val,xx=0,yy=0){let q=Math.max(1,Math.min(24,val));tx+=xx*(1/q-1/z);ty+=yy*(1/q-1/z);z=q;draw()}
+function reset(){z=1;tx=ty=0;draw();if(row)focusPart(areas[row.n].boxes.findIndex(b=>b[0]==='전체 구도'))}
+function choose(m){window.lq?.leave();ink?.finish();start=null;mode=m;$('modes').replaceChildren();modes.forEach((k,i)=>btn('modes',k,()=>choose(i),i===mode));panes.forEach((f,i)=>f.hidden=i!==m);draw()}
+let area=-1,fullsize=false;
+function loadPhotos(){
+ const source=row;let count=0;
+ if(fullsize)$('status').textContent='불러오는 중';
+ for(const k of ['a','p','m']){
+  const im=$(k);
+  im.onload=()=>{if(source===row&&fullsize&&++count===3)$('status').textContent=$('m').naturalWidth+' × '+$('m').naturalHeight};
+  im.onerror=()=>{if(fullsize){fullsize=false;syncFull();loadPhotos();$('status').textContent='미리보기로 전환'}else $('status').textContent='사진 로드 오류'};
+  im.src=(fullsize?'full/':'preview/')+source.n+'_'+k+'.jpg?v=r14-'+source.v;
+ }
+}
+function syncFull(){$('fullsize').classList.toggle('on',fullsize);$('fullsize').setAttribute('aria-pressed',String(fullsize))}
+$('fullsize').onclick=()=>{fullsize=!fullsize;syncFull();const u=new URL(location.href);if(fullsize)u.searchParams.set('full','1');else u.searchParams.delete('full');updateAddress({},'',u);$('status').textContent='';loadPhotos()};
+
+$('pixel').onclick=()=>{
+ if(!fullsize)$('fullsize').click();
+ const f=panes[mode],fit=Math.min(f.clientWidth/row.w,f.clientHeight/row.h);
+ zoom(1/(fit*window.devicePixelRatio));
+};
+const askRows=items.filter(t=>choices[t.n]),boxKey='venus1219_2-fashion-choice-v1:';
+const local={},pending=new Set(),flags=new Set();
+let loaded=false,sending=false,unavailable=false,storageOK=true;
+for(const t of askRows){
+ const id=choices[t.n].id;
+ try{
+  const item=JSON.parse(localStorage.getItem(boxKey+id));
+  if(item){local[id]=item.value;if(item.pending)pending.add(id)}
+ }catch{}
+}
+try{const prev=JSON.parse(localStorage.getItem('venus1219_2-fashion-review-v1')||'{}');
+ for(const t of items)if(localStorage.getItem('venus1219_2-flag-'+t.n)==='1'||(prev[t.n]?.flag&&localStorage.getItem('venus1219_2-flag-'+t.n)===null))flags.add(t.n)}catch{}
+const answer=t=>choices[t.n]?.options.indexOf(local[choices[t.n]?.id])??-1;
+function rememberChoice(id){
+ try{localStorage.setItem(boxKey+id,JSON.stringify({value:local[id],pending:pending.has(id)}))}catch{storageOK=false}
+}
+function syncHint(){
+ $('sync').classList.toggle('warn',unavailable||!storageOK);
+ $('sync').textContent=pending.size?(unavailable?(storageOK?'브라우저에 저장 · 서버 재시도 중':'저장 실패 · 선택 내역을 내려받아 주세요'):'선택 저장 중…'):unavailable?'오프라인 · 브라우저 기록 표시':!loaded?'선택 불러오는 중…':row&&answer(row)>=0?'선택 저장됨':'';
+}
+async function readChoices(){
+ if(sending||pending.size)return;
+ try{
+  const r=await portableMarks('../marks.json',{cache:'no-store'});if(!r.ok)throw Error();
+  const all=await r.json();
+  if(sending||pending.size)return;
+  for(const t of askRows){
+   const d=choices[t.n];const v=all[d.id]?.memo||'';
+   local[d.id]=d.options.includes(v)?v:'';rememberChoice(d.id)
+  }
+  loaded=true;unavailable=false;review()
+ }catch{unavailable=true;syncHint()}
+}
+async function sendChoices(){
+ if(sending||!pending.size)return;
+ sending=true;
+ try{
+  while(pending.size){
+   const id=pending.values().next().value, value=local[id];
+   const mark=value?{id,memo:value,strokes:[],t:new Date().toISOString()}:null;
+   const r=await portableMarks('../mark',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({key:id,mark})});
+   if(!r.ok||!(await r.json()).ok)throw Error();
+   if(value===local[id])pending.delete(id);
+   rememberChoice(id);unavailable=false
+  }
+ }catch{unavailable=true}finally{sending=false;syncHint();if(!loaded&&!pending.size)readChoices()}
+}
+function setChoice(t,v){
+ const d=choices[t.n];local[d.id]=v;pending.add(d.id);rememberChoice(d.id);review();sendChoices()
+}
+window.addEventListener('focus',()=>pending.size?sendChoices():readChoices());
+window.addEventListener('online',()=>pending.size?sendChoices():readChoices());
+setInterval(()=>{if(pending.size)sendChoices();else if(unavailable)readChoices()},4000);
+function focusPart(idx,keep=false){
+ const q=areas[row.n].boxes[idx];if(!q)return;area=idx;focusAt(q.slice(1),keep)
+}
+function focusAt([x,y,k],keep=false){
+ if(!keep)z=k;tx=.5-x/row.w;ty=.5-y/row.h;draw()
+}
+function setPanel(state){
+ $('review').hidden=!state;$('openPanel').classList.toggle('on',state);$('openPanel').setAttribute('aria-expanded',String(state));draw()
+}
+function chooseQueue(type){$('queue').value=type;setPanel(true);queueList()}
+const pinned=items.filter(t=>areas[t.n].pin);
+function focusPin(keep=false){
+ if(!areas[row.n].pin)return;
+ setPanel(true);focusPart(0,keep);$('review').scrollTop=0;
+ updateAddress({},'','?cut='+row.n+'&pin=1'+(fullsize?'&full=1':''))
+}
+function nextPin(dir){
+ if(!pinned.length)return;
+ show(pinned[(pinned.indexOf(row)+dir+pinned.length)%pinned.length]);focusPin(true)
+}
+$('circled').onclick=()=>{chooseQueue('pen');const first=items.find(t=>ink?.marked(t));if(first&&!ink?.marked(row))show(first)};
+$('nextPin').onclick=()=>nextPin(1);$('prevPin').onclick=()=>nextPin(-1);
+function focusQuestion(keep=false){
+ const q=choices[row.n]||revised[row.n];if(!q)return;
+ setPanel(true);if(!fullsize){fullsize=true;syncFull();loadPhotos()}
+ focusAt(q.pos,keep);$('review').scrollTop=0;
+ updateAddress({},'','?cut='+row.n+'&proposal=1&full=1')
+}
+function jumpQ(dir,onlyOpen){
+ const idx=items.indexOf(row);
+ for(let i=1;i<=items.length;i++){
+  const t=items[(idx+dir*i+items.length)%items.length];
+  if(choices[t.n]&&(!onlyOpen||answer(t)<0)){chooseQueue('ask');show(t);focusQuestion();return}
+ }
+}
+function queueList(){
+ const type=$('queue').value; $('pinTools').hidden=type!=='pinned';
+ const list=$('qitems'),offset=list.scrollTop;list.replaceChildren();
+ const matches=items.filter(t=>({ask:!!choices[t.n],todo:choices[t.n]&&answer(t)<0,keep:answer(t)===1,change:answer(t)===0,hold:answer(t)===2,edited:!!revised[t.n],pinned:areas[t.n].pin,flag:flags.has(t.n),pen:ink?.marked(t)})[type]);
+ $('qcount').textContent=matches.length+'컷';
+ for(const t of matches){
+  btn('qitems',t.g+' · '+t.num,()=>{show(t);if(type==='pinned')focusPin(true);else if(!['pen','flag'].includes(type))focusQuestion()},row===t);
+  list.lastChild.title=[t.g+'번',choices[t.n]?.title||revised[t.n]?.title,local[choices[t.n]?.id]].filter(Boolean).join(' · ');
+  if(answer(t)>=0)list.lastChild.classList.add('picked')
+ }
+ list.scrollTop=offset;
+}
+function review(){
+ const t=row,q=choices[t.n],d=revised[t.n],div=$('suggest'),done=askRows.filter(r=>answer(r)>=0).length;
+ $('titleCut').textContent=t.g+'번 폴더　/　'+t.num;
+ $('bar').max=askRows.length;$('bar').value=done;$('progress').textContent=done+' / '+askRows.length+' 선택';
+ $('questions').textContent='제안 '+askRows.length;
+ $('nextQ').disabled=done===askRows.length;
+ $('nextQ').textContent=done===askRows.length?'모두 선택함':'다음 미선택 ›';
+ div.replaceChildren();
+ function el(tag,text,cl){let a=document.createElement(tag);a.textContent=text;a.className=cl||'';div.append(a);return a}
+ el('span',q?'이 사진의 제안':d?'작업 기록':'이 사진의 제안','tag');
+ el('h2',q?.title||d?.title||'등록된 제안이 없습니다');
+ if(q||d){
+  if(q&&d&&['1905','1911'].includes(t.n))el('p','최종 반영 · '+d.note);el('p',(q||d).note);
+  el('button','해당 위치 확대','focus').onclick=()=>focusQuestion();
+  if(q){
+   const group=el('div','');group.setAttribute('role','group');group.setAttribute('aria-label',q.title);
+   q.options.forEach((label,i)=>{
+    const b=document.createElement('button');b.className='opt';b.textContent=label;b.setAttribute('aria-pressed',String(answer(t)===i));b.onclick=()=>setChoice(t,label);group.append(b)
+   });
+   if(answer(t)>=0){let b=el('button','선택 취소');b.id='resetChoice';b.onclick=()=>setChoice(t,'')}
+  }
+ }else el('p','사진에 표시하거나 위에 메모를 남길 수 있습니다. 아래 번호를 누르면 제안 위치로 이동합니다.');
+ $('flag').textContent=flags.has(t.n)?'재검 해제':'재검 표시';$('flag').classList.toggle('on',flags.has(t.n));
+ $('positions').replaceChildren();
+ const boxes=areas[t.n].boxes;
+ const nav=boxes.findIndex(x=>x[0]==='배꼽 원본 대조');
+ if(nav>=0){
+  btn('positions','배꼽 확대 1 ↔ 3',()=>{if(!fullsize)$('fullsize').click();const view=area===nav&&mode===2?0:2;focusPart(nav);choose(view)},false);
+ }
+ for(let i=0;i<areas[t.n].fabric;i++)btn('positions',boxes[i][0],()=>focusPart(i),false);btn('positions','원단 확대',()=>focusPart(areas[t.n].fabric),false);
+ btn('positions','전체 보기',reset,false);
+ syncHint();queueList()
+}
+$('flag').onclick=()=>{let k=row.n;if(flags.has(k))flags.delete(k);else flags.add(k);try{localStorage.setItem('venus1219_2-flag-'+k,flags.has(k)?'1':'0')}catch{}review()};
+$('openPanel').onclick=()=>setPanel($('review').hidden);
+$('collapse').onclick=()=>setPanel(false);
+$('queue').onchange=()=>{queueList();$('queue').blur()};
+$('prevQ').onclick=()=>jumpQ(-1,false);$('nextQ').onclick=()=>jumpQ(1,true);
+$('questions').onclick=()=>{chooseQueue('ask');if(choices[row.n])focusQuestion();else jumpQ(1,askRows.some(t=>answer(t)<0))};
+$('export').onclick=()=>{
+ const rows=[['폴더','번호','제안','선택'],...askRows.map(t=>[t.g,t.num,choices[t.n].title,local[choices[t.n].id]||'미선택'])];
+ const u=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));
+ const a=document.createElement('a');a.href=u;a.download='비너스_제안선택.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000)
+};
+
+if(innerWidth<780&&!choices[new URLSearchParams(location.search).get('cut')])$('review').hidden=true;
+$('openPanel').classList.toggle('on',!$('review').hidden);
+
+function show(r){window.lq?.leave();
+ if(!r)return;area=-1;
+ modes[0]='1 촬영본 · 3번';modes[2]='3 새 보정본 _2';
+ modes[1]='2 직전 완성본';
+ panes.forEach((f,i)=>f.firstElementChild.alt=f.lastElementChild.textContent=modes[i].slice(2));
+
+ $('p').alt=panes[1].lastElementChild.textContent=modes[1].slice(2);
+ $('search').value='';$('matches').replaceChildren();
+ 
+ ink?.finish();row=r;window.lq?.change();subset=items.filter(t=>t.g===r.g);$('groups').replaceChildren();$('pick').replaceChildren();groups.forEach(g=>btn('groups',g,()=>show(items.find(t=>t.g===g)),g===r.g));
+ subset.forEach(t=>$('pick').add(new Option('img '+t.num+'_2',t.n,false,t===r)));$('count').textContent=(subset.indexOf(r)+1)+' / '+subset.length;
+ $('meta').textContent='파일 대조 완료　·　'+r.note;$('meta').title=r.note;$('status').textContent='';
+ loadPhotos();
+ updateAddress({},'','?cut='+r.n+(fullsize?'&full=1':''));choose(mode);review();ink?.refresh()}
+function jumpFolder(dir){
+ const g=groups[(groups.indexOf(row.g)+dir+groups.length)%groups.length];
+ const next=items.find(t=>t.g===g);if(next){start=null;show(next)}
+}
+function go(k){show(subset[(subset.indexOf(row)+k+subset.length)%subset.length])}
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);$('pick').onchange=e=>{show(items.find(t=>t.n===e.target.value));e.target.blur()};
+$('search').oninput=e=>{
+ const q=e.target.value.trim(),found=items.filter(t=>t.num===q);
+ $('status').textContent='';$('matches').replaceChildren();
+ if(q.length!==3)return;
+ if(found.length===1){show(found[0]);e.target.blur()}
+ else if(!found.length)$('status').textContent='사진 번호 확인';
+ else for(let t of found)btn('matches',t.g+'번 · '+q,()=>show(t),false);
+};
+$('fit').onclick=reset;$('plus').onclick=()=>zoom(z*1.4);$('minus').onclick=()=>zoom(z/1.4);
+for(let f of panes){
+ f.onwheel=e=>{e.preventDefault();let r=f.getBoundingClientRect(),s=Math.min(r.width/row.w,r.height/row.h);zoom(z*Math.exp(-e.deltaY*.002),(e.clientX-r.left-r.width/2)/(row.w*s),(e.clientY-r.top-r.height/2)/(row.h*s))};
+ f.ondblclick=()=>{if(!ink?.enabled())z>1?reset():zoom(2.4)};
+ f.onpointerdown=e=>{
+  if(!e.isPrimary||(e.button!==0&&e.button!==1))return;
+  if(e.button===1){e.preventDefault();f.classList.add('wheelPan')}
+  f.setPointerCapture(e.pointerId);
+  start=[e.clientX,e.clientY,tx,ty,e.pointerId];
+ };
+ f.onauxclick=e=>{if(e.button===1)e.preventDefault()};
+ f.onpointermove=e=>{if(!start||start[4]!==e.pointerId)return;let s=Math.min(f.clientWidth/row.w,f.clientHeight/row.h)*z;tx=start[2]+(e.clientX-start[0])/(s*row.w);ty=start[3]+(e.clientY-start[1])/(s*row.h);draw()};
+ f.onlostpointercapture=f.onpointercancel=f.onpointerup=e=>{
+  f.classList.remove('wheelPan');
+  if(start?.[4]===e.pointerId)start=null;
+ }
+}
+window.onresize=draw;window.onkeydown=e=>{
+if(e.isComposing||e.target.isContentEditable||e.target.matches('textarea,input[type=text],input[type=search]')){if(!e.isComposing&&['Enter','Escape'].includes(e.key))e.target.blur();return}
+if(e.code==='KeyZ'&&(e.metaKey||e.ctrlKey)&&!e.shiftKey&&!e.altKey&&!e.defaultPrevented&&!$('eraseDialog').open){
+ e.preventDefault();if(!e.repeat){ink?.finish();$('undo').click()}return;
+}
+if($('eraseDialog').open||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey)return;
+if(['SELECT','INPUT'].includes(e.target.tagName)&&e.target.type!=='checkbox'){if(e.key==='Escape'||e.key==='Enter')e.target.blur();return}
+if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();jumpFolder(e.key==='ArrowDown'?1:-1);return}
+if(e.key==='['||e.key===']'){const l=areas[row.n].boxes.length;focusPart((Math.max(0,area)+(e.key===']'?1:-1)+l)%l);return}
+if(ink?.shortcut(e))return;
+if(e.code==='KeyR'&&!e.repeat){$('flag').click();return}
+if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const dir=e.key==='ArrowLeft'?-1:1;if($('queue').value==='pen'){
+ const marked=items.filter(t=>ink?.marked(t)),i=marked.indexOf(row);if(marked.length)show(marked[i<0?0:(i+dir+marked.length)%marked.length]);else go(dir)
+ }else go(dir);return}if(/^[1-3]$/.test(e.key))choose(+e.key-1);if(e.code==='Space'&&e.target.type!=='checkbox'){e.preventDefault();if(!e.repeat)choose(mode===2?0:2)}if(e.key==='Escape')reset()};
+const initial=new URLSearchParams(location.search);
+const details={};
+show(items.find(t=>t.n===initial.get('cut')||(t.num===initial.get('img')&&t.g===initial.get('group')))||items[0]);
+if(initial.has('audit')){
+ setPanel(true);choose(2);focusPart(areas[row.n].audit);
+ updateAddress({},'','?cut='+row.n+'&audit=1');
+}
+if(initial.has('fabric')){setPanel(true);choose(2);focusPart(areas[row.n].fabric)}
+if(initial.has('pin'))$('circled').click();
+if(initial.has('questions'))$('questions').click();
+if(initial.has('full')&&!fullsize)$('fullsize').click();if(initial.has('fabric')||initial.has('audit'))updateAddress({},'','?'+initial.toString());
+const focusBox=initial.has('detail')&&details[row.n];
+if(initial.has('proposal')){
+  chooseQueue(choices[row.n]?'ask':'edited');focusQuestion()
+ }else if(focusBox){
+ setPanel(false);const [x,y,k]=focusBox;choose(2);z=k;tx=.5-x/row.w;ty=.5-y/row.h;draw();
+ updateAddress({},'','?cut='+row.n+'&detail=1'+(fullsize?'&full=1':''));
+}
+readChoices();
+</script><script src="pen.js?v=local2"></script><script>if((focusBox||initial.has('proposal')||initial.has("fabric")||initial.has("audit")||initial.has('pin')||initial.has('questions'))&&ink)$('hide').click()</script><script src="../open-psd.js"></script><script src="../review-flow.js?v=review5"></script><script>
+(()=>{
+  const rf=ReviewFlow("1219_비너스_2",true);
+  const base=items.map(t=>({g:t.g,id:"F"+t.n,num:t.num||t.n,t}));
+  const all=base.concat([]);
+  const original=show;
+  const nav=rf.nav({
+    host:$('modes').parentElement,surface:panes[0].parentElement,rows:()=>all,current:()=>base.find(a=>a.t===row),
+    go:(a,only)=>{
+      if(a.t)show(a.t);
+      else location.href='14W1983BK/index.html?cut='+a.num+(only?'&state=open':'')
+    },
+    scale:dir=>zoom(z*(dir>0?1.4:1/1.4)),
+    export:true,
+    special:()=>($('queue').value==='pen'&&"F"==='F')||($('queue').value==='pinned'&&"F"==='D'&&areas[row.n].pin),
+    decorate(only,allowed){
+      const buttons=$('groups').children;
+      if(all.length>base.length&&buttons.length===groups.length)$('groups').append(rf.button('14W',()=>nav.folder('14W1983BK')));
+      const gs=[...groups,'14W1983BK'];
+      Array.from(buttons).forEach((b,i)=>{
+        const g=gs[i];b.onclick=()=>{b.blur();nav.folder(g)};
+        b.toggleAttribute('data-rv-empty',only&&!allowed.some(t=>t.g===g))
+      });
+      const curr=allowed.filter(a=>a.g===row.g);
+      for(const opt of $('pick').options){
+        const id="F"+opt.value;
+        const a=base.find(r=>r.id===id);
+        if(!a)continue;
+        opt.hidden=only&&rf.state(id)!=='open';
+        opt.disabled=opt.hidden;
+        if(!opt.dataset.original)opt.dataset.original=opt.text;
+        opt.text=opt.dataset.original+({open:' · 미완료',done:' · 보정완료'}[rf.state(id)]||'')
+      }
+      $('count').textContent=(curr.findIndex(t=>t.t===row)+1)+' / '+curr.length;
+    }
+  });
+  show=function(r){if(!r)return;original(r);nav.seen()};
+  go=nav.step;jumpFolder=nav.jump;
+  $('prev').onclick=()=>nav.step(-1);$('next').onclick=()=>nav.step(1);
+  $('minus').title='축소 (−)';$('plus').title='확대 (+)';
+  $('groups').title='↑ ↓ 폴더별 마지막 컷 · ← → 연속 이동';
+  $('queue').addEventListener('change',()=>{if(nav.isOnly())nav.filter(false)});
+  nav.start(!initial.has('cut')&&!initial.has('img'));
+  if(!true){
+    const orig=nav.bar.querySelector('.rvNote');orig.title='브라우저 저장 · 다른 곳에서 수정할 때는 상태 CSV를 사용하세요'
+  }
+  new ResizeObserver(()=>draw()).observe(panes[0].parentElement);
+})();
+
+</script><script>if(useVenusPenServer){const tool=document.createElement('script');tool.type='module';tool.src="/liquid.mjs?v=2";document.head.append(tool)}</script></body></html>
+
