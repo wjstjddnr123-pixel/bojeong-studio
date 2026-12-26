@@ -106,3 +106,42 @@ footer .cap{border:none;margin-top:3px;padding-top:0}footer .rateButton{margin:0
 .reviewLog summary{cursor:pointer;color:#b2c1ce}
 .reviewLog p{line-height:1.75}
 
+#workTabs:not([hidden]){display:flex;align-items:center;gap:3px;background:#101113;border:1px solid #303136;border-radius:11px;padding:3px}
+#workTabs button{padding:7px 19px;background:transparent;border:0;border-radius:8px;font-size:13px;font-weight:600;color:#a7a8ac;white-space:nowrap}
+#workTabs button:hover{color:#fff;background:#262729}
+#workTabs button[aria-pressed=true]{background:#353234;box-shadow:0 1px 4px #0005,inset 0 0 0 1px #ffffff09;color:#ffbb98}
+#liveProgress{margin:18px 0 8px;width:100%;height:4px;accent-color:var(--mint)}
+#liveStage{color:var(--mint)}
+@media(max-width:1080px){main:has(#workTabs:not([hidden])) .local{display:none}}
+#aiOptions label{margin:0;font-size:11px;color:#a9a9b0}
+#mainAI{font-weight:600;background:#292a2e;border-color:#434449;width:100%;padding:7px 10px}
+footer [hidden],#workTabs[hidden]{display:none!important}
+#batchOptions{display:block;color:var(--mint);font-size:13px}
+#quickStart{background:#ffb18b;color:#251b17;font-weight:650;padding:9px 15px}
+#quickStart:hover{background:#ffc4a7}
+#notice{flex:1}
+.quickMeta{line-height:1.9;padding:15px;background:#18191b;border:1px solid #313237;border-radius:10px}
+.quickBrief,.quickPath{overflow-wrap:anywhere;max-height:120px;overflow:auto;white-space:pre-wrap}
+.quickPath{color:var(--mint)}
+#brand[hidden]{display:none!important}
+#brand,#detailBrand,#chatBrand{width:auto;max-width:165px;border-radius:9px;padding:7px 10px;background:#242528;color:#e4e3e2;border:1px solid #3a3b40;font-size:13px}
+#brand{margin-left:14px;margin-right:auto}
+#chatBrand{color:var(--mint);max-width:145px}
+.brandGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:20px 0 26px}
+.brandCard{background:#202124;display:grid;gap:9px;text-align:left;align-content:start;white-space:normal;border-radius:13px;padding:18px;border:1px solid #343539}
+.brandCard.chosen{background:#2a2422;border-color:#c18161}
+.brandCard.chosen b{color:var(--mint)}
+.brandCard b{font-size:17px}
+.brandCard small{color:#a8a9b0;overflow-wrap:anywhere;line-height:1.5}
+#top{margin-left:auto}
+@media(max-width:1040px){#recipient{display:none}#chatBrand{max-width:118px}.bar button{padding-inline:6px}}
+.askCheck{display:flex;align-items:center;gap:4px;white-space:nowrap;margin:0;color:#dedada;font-size:12px}
+.askCheck input{accent-color:#ffaf86;margin:0 3px}
+#answerForm label{line-height:1.6;display:block;margin:16px 0}#answerForm textarea{width:100%;margin-top:7px}
+#quickInfo{margin:15px 0}
+#appVersion{font-size:12px;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#c2c3c9;white-space:nowrap}
+@media(max-width:1170px){#top #macName{display:none}}
+@media(max-width:1000px){#workTabs button{padding:6px 11px}#top{gap:4px}#top button{padding-inline:7px}}
+label.askCheck{cursor:pointer;padding:6px 9px;border-radius:8px;background:#252628;border:1px solid #3d3f44}
+label.askCheck:has(input:checked){background:#38271e;border-color:#ae7254;color:#ffc09d}
+label.askCheck #askFirst{display:inline-block;width:15px;min-width:15px;height:15px;margin:0 3px 0 0;flex:none;padding:0}

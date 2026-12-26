@@ -34,6 +34,8 @@ def inspect_protection(cfg,lab,old,new,sections,detail):
         cv.fillPoly(m,[np.int32(np.array(tone['region'])*[w,h])],1)
         d=round(tone['feather']*w*3)
         allowed|=cv.dilate(m,np.ones((2*d+1,2*d+1),'uint8'))
+    for x,y,r,b in cfg.get('ceiling',[]):
+        cv.rectangle(allowed,(round(x*w)-4,round(y*h)-4),(round(r*w)+4,round(b*h)+4),1,-1)
     outside=cv.dilate(allowed,np.ones((5,5),'uint8'))==0
     for p in cfg['freeze']:
         m=np.zeros_like(lab)

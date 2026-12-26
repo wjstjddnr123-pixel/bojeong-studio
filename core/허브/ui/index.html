@@ -3,12 +3,12 @@
 <link rel="stylesheet" href="/ui/studio.css"><body>
 <section id="login" hidden><form id="access"><strong>보정스튜디오</strong><h1>개인 작업실 연결</h1><p>이 Mac에 표시된 접속 코드를 입력하세요.</p><input autocomplete="off" type="password" name="code" placeholder="접속 코드" required><button class="primary">연결</button></form></section>
 <div id="app" hidden>
-<aside><strong></strong><div id="brandline"><select id="brand" aria-label="현재 브랜드"></select><button title="브랜드 관리" aria-label="브랜드 추가 및 관리" id="manage">＋</button></div>
-<nav><button data-go="studio"></button><button data-go="new"></button></nav>
+<aside><strong></strong>
+<nav><button data-go="studio"></button></nav>
 <small>작업실</small><nav><button data-go="queue"></button><button data-go="gallery"></button><button data-go="archive"></button><button data-go="library"></button><button data-go="settings"></button></nav>
 <div id="worklist"><small>최근 촬영</small><div id="projects"></div></div>
-<footer><div id="aiOptions"></div><div class="cap">계정 및 사용량<button id="syncAccount" title="연결 새로고침">↻</button></div><div id="codexMeter"></div><div id="claudeMeter"></div><button data-go="guide"></button></footer></aside>
-<main><header><span id="title"></span><div id="top"></div></header><div id="body"></div></main></div>
+<footer><div id="aiOptions"></div><div class="cap">계정 및 사용량<button id="syncAccount" title="연결 새로고침">↻</button></div><div id="codexMeter"></div><div id="claudeMeter" hidden></div><button data-go="guide"></button></footer></aside>
+<main><header><span id="title"></span><select id="brand" aria-label="표시할 브랜드" hidden></select><div id="workTabs" role="group" aria-label="보정 작업" hidden><button data-work="studio">대화방식</button><button data-work="new">상세방식</button></div><div id="top"></div></header><div id="body"></div></main></div>
 <section id="viewer" hidden><div class="buttons"><button id="back">‹　검수 목록</button><span id="current"></span><span class="grow"></span><button id="grade" class="primary">기준 대조 · 3차 검수</button><button id="ps">포토샵 상세 작업</button><button id="undo">직전 PSD 복원</button><button id="learn">학습에 추가</button><button id="talk">Codex　/　Claude</button></div><div class="split"><iframe title="원본과 보정본 비교" id="frame" allowfullscreen></iframe><section id="chat" hidden><div class="buttons"><button data-cli="codex">Codex</button><button data-cli="claude">Claude Code</button><button id="stop">종료</button><button id="closechat">×</button></div><div id="term"><p>프로젝트 단위로 공식 CLI를 실행합니다. 각 프로그램에서 구독 계정으로 로그인하세요. 사진은 선택 컷의 지시문을 전송할 때 공유할 수 있습니다.</p></div><button id="context">선택 컷 지시문 넣기　↵ 직접 전송</button></section></div></section>
 <dialog id="modal"></dialog><output hidden id="toast"></output>
 <script src="/ui/vendor/xterm.js"></script><script src="/ui/vendor/addon-fit.js"></script><script src="/ui/app.js"></script><script src="/ui/studio.js"></script><script src="/ui/desktop.js"></script></body></html>

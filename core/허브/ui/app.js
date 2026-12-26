@@ -1,7 +1,7 @@
 'use strict'
 const $=s=>document.getElementById(s),all=s=>Array.from(document.querySelectorAll(s)),h=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),enc=encodeURIComponent
 let b=localStorage.brand||'루이엔젤',state,project,rows=[],page='gallery',timer,refresh,selected,epoch=0
-const titles={studio:'AI 대화',archive:'사진 보관함',gallery:'사진 검수',new:'새 작업',queue:'작업 현황',settings:'브랜드 설정',library:'학습 사례',guide:'작업 가이드'}
+const titles={studio:'보정 작업',archive:'사진 보관함',gallery:'사진 검수',new:'새 작업',queue:'작업 현황',settings:'브랜드 설정',library:'학습 사례',guide:'작업 가이드'}
 function toast(msg){clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=msg;timer=setTimeout(()=>$('toast').hidden=true,5000)}
 window.onunhandledrejection=e=>{if($('modal').open)alert(e.reason.message);else toast(e.reason.message)}
 async function api(op,q={}){
@@ -9,33 +9,67 @@ async function api(op,q={}){
  const data=await r.json();if(!r.ok)throw Error(data.error);return data
 }
 async function login(code){
- await api('login',{code});$('login').hidden=true;$('app').hidden=false;await loadBrands();go('studio');refreshAccounts();loadDesktop()
+ await api('login',{code});$('login').hidden=true;$('app').hidden=false;await loadBrands()
+ const ongoing=await api('startup',{project:''})
+ if(brandRows.some(r=>!r.hidden&&r.id===ongoing)){b=ongoing;$('brand').value=b;project=null}
+ await go('studio');refreshAccounts();loadDesktop()
 }
 $('access').onsubmit=e=>{e.preventDefault();login(e.target.code.value.trim())}
 const token=location.hash.slice(1);history.replaceState(null,'','/');window.addEventListener('DOMContentLoaded',()=>login(token).catch(e=>{if(location.protocol==='bojeong:'){document.body.textContent='작업실 연결 실패 · '+e.message}else $('login').hidden=false}))
 $('brand').onchange=e=>{b=e.target.value;localStorage.brand=b;project=null;go(page)}
-all('[data-go]').forEach(el=>el.onclick=()=>go(el.dataset.go))
+all('[data-go]').forEach(el=>el.onclick=()=>go(el.dataset.go==='studio'?lastMain:el.dataset.go))
 const body=$('body'),modal=$('modal')
 function pop(t,html){
  modal.innerHTML='<div class="row"><h2>'+h(t)+'</h2><button id="x">닫기　×</button></div>'+html
  $('x').onclick=()=>modal.close();if(!modal.open)modal.showModal()
 }
+const drafts=new Map()
+let lastMain='studio'
+function saveSetup(){
+ const f=$('create')
+ if(!f||f.submitted)return
+ drafts.set(f.brandKey,{chatSeed:drafts.get(f.brandKey)?.chatSeed,ask:f.ask.checked,folder:f.folder.value,day:f.day.value,mode:f.mode.value,brief:f.brief.value,source:$('source').selectedIndex,base:$('inputVersion').value,plan:f.plan})
+}
+function chatPlan(){
+ const d=current(),last=d.rows.filter(m=>m.role==='assistant').at(-1),user=d.rows.filter(m=>m.role==='user').at(-1)
+ return {brand:b,ask:!!d.ask,files:d.folder?[]:d.files.slice(),folder:d.folder,text:[d.input,user?.text,last?.text].filter(Boolean).join('\n')}
+}
+all('[data-work]').forEach(el=>el.onclick=()=>{
+ const next=el.dataset.work
+ if(next===page)return
+ if(next==='new'&&(hasPath(current().input)||current().folder||current().files.length))return intake(current(),true)
+ if(next==='new'&&chatBrand&&b!==chatBrand){b=localStorage.brand=chatBrand;$('brand').value=b;project=null}
+ if(next==='new'&&!drafts.has(b)){const plan=chatPlan();if(plan.text||plan.folder||plan.files.length)handoff=plan}
+ go(next)
+})
 async function go(p='gallery',n){
+ saveSetup()
  const initial=!state
  clearTimeout(refresh);const seq=++epoch;page=p
+ if(p==='settings')await loadBrands()
  const res=await api('board',{project:''});if(seq!==epoch)return;state=res
+ if(initial&&p==='studio'&&state.jobs.some(j=>j.running||j.state==='답변 대기'))page=p='queue'
+ const main=p==='studio'||p==='new'
+ if(main)lastMain=p
+ $('brand').hidden=main||p==='settings';$('title').hidden=main;$('workTabs').hidden=!main
+ all('[data-work]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.work===p)))
  body.classList.toggle('studio-page',p==='studio');
  const names=Object.keys(state.projects).sort().reverse()
- if(p==='gallery'&&!names.length)page=p=!initial?'archive':state.jobs.length?'queue':(state.paths.original||state.paths.export?'archive':'new')
- project=[n,project,localStorage[b],...names].find(v=>names.includes(v));localStorage[b]=project
- $('title').innerHTML=h(brandLabel())+'　<span class="muted">/　'+titles[p]+'</span>'
+ const pending=state.jobs.filter(j=>!j.done&&!j.removing&&(j.state!=='보관'||j.rows.some(r=>r.result)))
+ const liveNames=pending.map(j=>j.name)
+ const first=pending.find(j=>j.running)||pending.find(j=>j.rows.some(r=>r.result))||pending[0]
+ names.unshift(...liveNames)
+ project=[n,p==='gallery'?first?.name:null,project,localStorage[b],...names].find(v=>names.includes(v));localStorage[b]=project
+ $('title').textContent=titles[p]
  $('top').textContent=names.length+'개 촬영　·　'+Object.values(state.projects).reduce((a,z)=>a+z,0)+'컷　·　학습 기준 '+state.cases.filter(x=>x.source==='기준'||x.approved).length+'세트'
  decorateHeader()
  $('pending').textContent=state.jobs.filter(j=>!j.done).length||''
  $('worklist').hidden=!names.length
- $('projects').innerHTML=names.map(v=>'<button data-name="'+h(v)+'" class="'+(v===project&&page==='gallery'?'active':'')+'">'+v.slice(0,2)+'월 '+v.slice(2,4)+'일'+(v.endsWith('_2')?'  ·  2차':'')+'<b>'+state.projects[v]+'</b></button>').join('')
+ $('projects').innerHTML=names.map(v=>'<button data-name="'+h(v)+'" class="'+(v===project&&page==='gallery'?'active':'')+'">'+v.slice(0,2)+'월 '+v.slice(2,4)+'일'+(v.endsWith('_2')?'  ·  2차':'')+'<b>'+(liveNames.includes(v)?'시안 '+pending.find(j=>j.name===v).rows.filter(r=>r.result).length:state.projects[v])+'</b></button>').join('')
  all('[data-name]').forEach(el=>el.onclick=()=>go('gallery',el.dataset.name))
- all('nav button[data-go]').forEach(el=>el.classList.toggle('active',el.dataset.go===p))
+ all('nav button[data-go]').forEach(el=>el.classList.toggle('active',el.dataset.go===(main?'studio':p)))
+ if(p==='gallery'&&!project){body.innerHTML='<h1>사진 검수</h1><section class="panel">아직 검수할 작업이 없습니다. 보정을 시작하면 첫 시안부터 여기에 표시됩니다.<p><button id="beginReview" class="primary">새 작업</button></p></section>';$('beginReview').onclick=()=>go('new');return}
+ if(p==='gallery'&&liveNames.includes(project)){liveGallery(pending.find(j=>j.name===project),seq);return}
  if(p==='gallery'){let data=await api('cuts');if(seq!==epoch)return;rows=data;gallery()}
  else ({studio,archive,library,settings,new:setup,queue,guide})[p]()
 }
@@ -46,9 +80,47 @@ function grid(list,render,open){
 function card(src,title,desc,tag,cl='',badge=''){
  return '<div class="pic"><img loading="lazy" src="'+h(src)+'" alt="'+h(title)+'">'+(tag?'<span class="'+cl+'">'+h(tag)+'</span>':'')+'</div><div class="row"><b>'+h(title)+'</b><small>'+h(badge)+'</small></div><small>'+h(desc)+'</small>'
 }
+function liveGallery(j,seq){
+ rows=[]
+ body.innerHTML='<div class="row"><div><div class="over">LIVE　 /　 '+h(j.name)+'</div><h1>사진 검수　<span id="liveCount" class="muted"></span></h1></div><div class="buttons"><button id="toQueue">작업 현황</button><button id="browseLive" class="primary">시안 비교　↗</button></div></div><progress id="liveProgress"></progress><div class="tools"><span id="liveStage"></span><span class="grow"></span><input id="filterLive" placeholder="컷 번호, 메모 검색"></div><p>'+(j.paired?'1 입력본　·　2 기존 완료본　·　3 새 시안':'1 원본　·　2 이보토 입력　·　3 새 시안')+'　 /　스페이스로 전환</p><div class="grid" id="grid"></div>'
+ $('toQueue').onclick=()=>go('queue')
+ let folderButton=false
+ let selectedRows=[],previous=''
+ function draw(){
+   const needle=$('filterLive').value.toLowerCase().trim()
+   selectedRows=j.rows.filter(r=>r.result&&[r.stem,r.result.memo,...r.result.alerts].join(' ').toLowerCase().includes(needle))
+   $('browseLive').disabled=!selectedRows.length
+   grid(selectedRows,r=>card('/live/'+enc(j.name)+'/비교/thumb/'+r.n+'_m.jpg?v='+enc(j.id),r.stem,r.result.memo,r.result.alerts.length?'확인 필요':'시안',r.result.alerts.length?'warm':'accent',r.sample?'대표 컷':''),r=>openLive(j,r))
+   if(!j.rows.some(r=>r.result))$('grid').innerHTML='<p>'+(j.running?'첫 시안을 준비하고 있습니다.':'아직 저장된 시안이 없습니다.')+' 완료되는 컷부터 자동으로 표시됩니다.</p>'
+ }
+ $('filterLive').oninput=draw
+ $('browseLive').onclick=()=>{if(selectedRows.length)openLive(j,selectedRows[0])}
+ function paint(){
+  const ready=j.rows.filter(r=>r.result)
+  if(ready.length&&!folderButton){folderButton=true;folderLinks($('toQueue').parentElement,j.name,false)}
+  $('liveCount').textContent=ready.length+' / '+j.rows.length+'컷'
+  $('liveProgress').max=j.rows.length;$('liveProgress').value=ready.length
+  $('liveStage').textContent=(j.running?'●　':'')+j.state+(j.running&&j.current?'　·　'+j.current:'')
+  const badge=all('[data-name]').find(el=>el.dataset.name===j.name)?.querySelector('b')
+  if(badge)badge.textContent='시안 '+ready.length
+  const key=ready.length+'-'+j.running
+  if(previous!==key){previous=key;draw()}
+ }
+ async function update(){
+  try{
+   const next=await api('review-job',{project:j.name})
+   if(seq!==epoch)return
+   if(next.done||next.removing||next.id!==j.id)return go('gallery',j.name)
+   j=next;paint()
+  }catch(e){if(seq===epoch)$('liveStage').textContent=e.message}
+  if(seq===epoch&&j.running)refresh=setTimeout(update,2200)
+ }
+ paint();if(j.running)refresh=setTimeout(update,2000)
+}
 function gallery(){
  const done=rows.filter(z=>z.status==='done'&&z.passed).length
  body.innerHTML='<div class="row"><div><div class="over">REVIEW　 /　 '+h(project)+'</div><h1>'+h(brandLabel())+'　<span class="muted">'+rows.length+'컷</span></h1></div><div class="buttons"><small>3차 승인　'+done+' / '+rows.length+'　</small><button id="deliver">납품 ZIP</button><button id="resume" class="primary">이어서 검수　↗</button></div></div><div class="tools">'+['전체','미완료','검수 중','완료','펜 · 메모','3차 미승인'].map((s,i)=>'<button class="'+(i?'':'active')+'" data-filter="'+i+'">'+s+'</button>').join('')+'<span class="grow"></span><select id="folder"><option value="">모든 폴더</option>'+[...new Set(rows.map(z=>z.g))].map(g=>'<option value="'+h(g)+'">'+h(g)+' 폴더</option>').join('')+'</select><input id="find" placeholder="컷 번호, 메모 검색"></div><div class="grid" id="grid"></div>'
+ folderLinks($('deliver').parentElement,project,true)
  $('deliver').onclick=async()=>{if(confirm('모든 컷의 3차 승인과 JPG를 확인하고 같은 날짜의 납품 ZIP을 갱신할까요?'))toast(await api('delivery'))};let filter=0,results=[]
  function draw(){
  results=rows.filter(r=>(!$('folder').value||r.g===$('folder').value)&&[true,!r.status,r.status==='open',r.status==='done',r.ink||r.memo,!r.passed||r.status!=='done'][filter]&&[r.num,r.title,r.note,r.memo,r.product].join(' ').toLowerCase().includes($('find').value.toLowerCase()))
@@ -68,7 +140,7 @@ setInterval(()=>{
  const r=rows.find(r=>r.n===n&&u.pathname.includes('14W1983BK')===r.k.startsWith('B'))
  if(r){selected=r;$('current').textContent=project+'　·　'+r.num}
 },350)
-$('back').onclick=()=>{closeTerms();$('viewer').hidden=true;frame.src='about:blank';go()}
+$('back').onclick=()=>{closeTerms();$('viewer').hidden=true;frame.src='about:blank';go('gallery',project)}
 const media=(id,i,full=false)=>'/media?brand='+enc(b)+'&id='+enc(id)+'&ix='+i+(full?'&full=1':'')
 function evidence(c){
  pop(c.title,'<p>'+h(c.note)+'</p>'+(c.indices.length?'':'<p class="muted">수치와 판단 기록만 저장된 사례입니다.</p>')+'<div class="compare">'+c.indices.map(i=>'<div>'+c.stages[i]+'<a target="_blank" rel="noopener" href="'+media(c.id,i,true)+'"><img src="'+media(c.id,i,true)+'"></a></div>').join('')+'</div>'+(c.source==='추가'?'<button id="approve" class="primary">'+(c.approved?'승인 취소':'이 브랜드에 승인')+'</button>　'+(c.conflict?'동일한 원본에 다른 사례가 있습니다.':''):''))
@@ -110,10 +182,33 @@ const check=(k,v,t)=>'<label class="check"><input type="checkbox" name="'+k+'" '
 function settings(){
  const a=state.settings
  body.innerHTML='<h1>'+h(brandLabel())+' 설정</h1><p>새 작업의 기본값입니다. 이미 시작한 촬영에는 해당 촬영을 만들 때 저장한 설정이 적용됩니다.</p><form id="config" class="panel"><div class="cols"><div><h2>이보토 연결</h2><label>프리셋 이름<input name="preset" value="'+h(a.preset)+'" placeholder="이보토에서 등록한 이름"></label><p>이 Mac의 이보토에서 해당 프리셋으로 자동 입출력을 한 번 설정하세요. 입력·출력 폴더를 각각 연결하고 이름을 유지한 정방향 RGB JPG로 내보냅니다.</p><code>'+h(a.hot)+'</code><br><button type="button" id="hot">작업 폴더 열기</button></div><div><h2>기본 동작</h2>'+check('raw',a.raw,'촬영본부터 시작')+check('auto',a.auto,'완전 자동 진행')+check('arm',a.arm,'팔 윤곽 보정 허용')+(check('trap',a.trap,'어깨 끝을 고정하고 승모근 곡선 시안 만들기')+check('waist',a.waist,'가림 없는 허리 윤곽 보정 허용'))+check('detail',a.detail,'국소 잡티와 접힘 명암 조절 허용')+'<label>브랜드 지침<textarea name="guide" rows="4" maxlength="1600">'+h(a.guide)+'</textarea></label><small>지침은 선택한 AI의 분석과 대화 지시문에 포함됩니다.</small></div></div><hr><button class="primary">'+h(brandLabel())+' 설정 저장</button></form><div class="panel"><h2>설치된 프로그램</h2><div class="buttons">'+Object.entries(state.tools).map(([k,v])=>'<span class="'+(v?'accent':'warm')+'">'+k+' '+(v?'✓':'미확인')+'</span>').join('　')+'</div><p>설치 경로 확인 결과입니다. 로그인과 사용 권한은 각 프로그램에서 확인합니다.</p></div>'
- $('config').insertAdjacentHTML('beforebegin','<button id="editBrands">브랜드 추가 및 관리</button>');$('editBrands').onclick=brandPanel
+ body.querySelector('h1').outerHTML='<div class="row"><h1>브랜드 설정</h1><button id="editBrands">＋ 추가 및 관리</button></div><div class="brandGrid">'+brandRows.map(r=>{
+ const a=r.profile||{}
+ return '<button class="brandCard '+(r.id===b?'chosen':'')+'" data-profile="'+h(r.id)+'" '+(r.hidden?'disabled':'')+'><b>'+h(r.name)+'</b><small>'+(r.hidden?'숨김':'학습 '+r.count+'건 · '+(a.auto?'전체 자동':'대표 승인'))+'</small><span>'+h(a.preset||'이보토 미설정')+'</span><small>'+h(a.guide)+'</small></button>'
+ }).join('')+'</div><h2>'+h(brandLabel())+' 세부 설정</h2>'
+ $('editBrands').onclick=brandPanel
+ all('[data-profile]').forEach(el=>el.onclick=()=>pickBrand(el.dataset.profile,'settings'))
  $('hot').onclick=()=>api('hot');$('config').onsubmit=async e=>{e.preventDefault();const f=e.target;await api('config',{settings:{preset:f.preset.value,guide:f.guide.value,arm:f.arm.checked,trap:!!f.trap?.checked,waist:!!f.waist?.checked,auto:f.auto.checked,raw:f.raw.checked,detail:f.detail.checked}});toast(brandLabel()+' 설정을 저장했습니다.');go('settings')}
 }
-const openedLogs=new Set()
+const openedLogs=new Set(),asked=new Set(),answersDraft=new Map()
+function folderLinks(bar,name,done){
+ for(const [kind,label] of done?[['jpg','JPG 폴더'],['psd','PSD 폴더']]:[['draft','시안 JPG'],['draft-psd','시안 PSD']]){
+  const el=document.createElement('button');el.textContent=label+' ↗';el.onclick=()=>api('reveal',{project:name,kind});bar.append(el)
+ }
+}
+function answerPanel(j){
+ const saved=answersDraft.get(j.id)||j.questions.map(()=>'')
+ answersDraft.set(j.id,saved)
+ pop('상세 질문　·　'+j.name,'<p>대표 사진 순서　'+h(j.questionSamples.join(' · '))+'</p><form id="answerForm">'+j.questions.map((q,i)=>'<label>'+(i+1)+'. '+h(q)+'<textarea required maxlength="600" placeholder="답변 또는 브랜드 기준대로">'+h(saved[i])+'</textarea></label>').join('')+'<div class="buttons"><button type="button" id="brandDefaults">빈 답변은 브랜드 기준 적용</button><button class="primary">답변 반영 후 보정 시작</button></div></form>')
+ const fields=all('#answerForm textarea')
+ fields.forEach((el,i)=>el.oninput=()=>saved[i]=el.value)
+ $('brandDefaults').onclick=()=>fields.forEach((el,i)=>{if(!el.value.trim())saved[i]=el.value='브랜드 기준을 따르고 불확실한 부분은 원본을 유지해 주세요.'})
+ $('answerForm').onsubmit=async e=>{
+  e.preventDefault()
+  await api('next',{b:j.brand,project:j.name,action:'answers',id:j.id,answers:fields.map(el=>el.value.trim())})
+  answersDraft.delete(j.id);modal.close();go('queue')
+ }
+}
 function queue(){
  body.innerHTML='<h1>작업 현황</h1><p>각 폴더의 첫 컷을 대표로 선택합니다. 완료된 촬영은 왼쪽 프로젝트에 표시됩니다.</p>'
  if(!state.jobs.length)body.innerHTML+='<div class="panel">진행 중인 작업이 없습니다.</div>'
@@ -121,7 +216,7 @@ function queue(){
  const ready=j.rows.filter(r=>r.result),flag=ready.filter(r=>r.result.alerts.length)
  const act=j.state==='보관'?'resume':j.running?'pause':j.state==='대표 승인'?'sample':j.state==='최종 승인'?'publish':'start'
  const box=document.createElement('section');box.className='panel'
- box.innerHTML='<div class="row"><h2>'+h(j.name.slice(0,4)+' '+brandLabel())+'　·　'+h(j.done?'완료 · 검수 폴더 저장됨':j.state)+'</h2><b>'+ready.length+' / '+j.rows.length+'컷</b></div><progress max="'+j.rows.length+'" value="'+ready.length+'"></progress><p>'+h(j.raw?j.settings.preset:'이보토 JPG')+'　/　'+(j.ai?(h(labels[j.settings.which||'codex'])+' · '+h(j.settings.choice?.model||'기본 모델')+' · '+h(j.settings.choice?.effort||'기본 노력')):'실행 시 AI 연결 필요')+'　/　'+(j.mode==='전체'?'완전 자동':'단계별 승인')+'　/　확인 메모 '+flag.length+'건　'+h(j.current)+'</p><div class="warm">'+h(j.error)+'</div><div class="buttons"><button class="primary">'+({resume:'목록에 복귀',pause:'현재 컷 후 중단',sample:'대표 승인 후 나머지 실행',publish:'승인 후 최종 폴더 저장',start:j.state==='준비'?'실행':'다시 실행'})[act]+'</button><button>전체 파일 목록</button></div><div class="tools"></div>'
+ box.innerHTML='<div class="row"><h2>'+h(j.name.slice(0,4)+' '+brandLabel())+'　·　'+h(j.done?'완료 · 검수 폴더 저장됨':(j.resumed?'이어서 처리 중 · ':'')+j.state)+'</h2><b>'+ready.length+' / '+j.rows.length+'컷</b></div><progress max="'+j.rows.length+'" value="'+ready.length+'"></progress><p>'+h(j.paired?'1 입력본 · 2 기존 완료본 · 3 새 시안':j.raw?j.settings.preset:'이보토 JPG')+'　/　'+(j.ai?(h(labels[j.settings.which||'codex'])+' · '+h(j.settings.choice?.model||'기본 모델')+' · '+h(j.settings.choice?.effort||'기본 노력')):'실행 시 AI 연결 필요')+'　/　'+(j.mode==='전체'?'완전 자동':'단계별 승인')+'　/　확인 메모 '+flag.length+'건　'+h(j.current)+'</p><div class="warm">'+h(j.error)+'</div><div class="buttons"><button class="primary">'+({resume:'목록에 복귀',pause:'현재 컷 후 중단',sample:'대표 승인 후 나머지 실행',publish:'승인 후 최종 폴더 저장',start:j.state==='준비'?'실행':'다시 실행'})[act]+'</button><button>전체 파일 목록</button></div><div class="tools"></div>'
  box.querySelector('button').onclick=async()=>{const legacy=!j.ai&&['sample','start'].includes(act)
  if(legacy&&!confirm(labels[provider]+'에 남은 컷의 입력·결과와 학습 요약을 전송해 분석과 보정을 진행할까요?'))return
  await api('next',{project:j.name,action:act,ai:legacy,which:provider,choice:chosenAI(provider)});go('queue')}
@@ -134,6 +229,12 @@ function queue(){
  }else if(ready.length){
    const browse=document.createElement('button');browse.className='liveReview'
    browse.textContent='실시간 검수  ·  '+ready.length+'컷';browse.onclick=()=>openLive(j,ready[0]);bar.append(browse)
+ }
+ if(j.done||ready.length)folderLinks(bar,j.name,j.done)
+ if(j.state==='답변 대기'&&!j.running){
+  start.textContent='상세 질문 답변　'+j.questions.length+'건'
+  start.onclick=()=>answerPanel(j)
+  if(!modal.open&&!asked.has(j.id)){asked.add(j.id);answerPanel(j)}
  }
  const remove=document.createElement('button');remove.className='trash';remove.textContent=j.removing?'삭제 대기 중':'작업 삭제';bar.append(remove)
  remove.onclick=async()=>{
@@ -259,8 +360,14 @@ $('projects').before(Object.assign(document.createElement('div'),{id:'noProject'
 function setup(){
  const a=state.settings,d=new Date()
  const art='<svg class="art" width="190" height="130" viewBox="0 0 220 144" fill="none"><g stroke="#745548" stroke-width="1.6"><rect transform="rotate(-14 95 71)" x="43" y="25" width="102" height="83" rx="9" fill="#2e2726"/><rect x="60" y="22" width="105" height="86" rx="9" fill="#3a302e"/></g><g transform="rotate(9 125 82)" stroke="#ffac86" stroke-width="2"><rect x="72" y="34" width="106" height="86" rx="9" fill="#272629"/><path d="M73 103l33-33 32 32m-12-12 19-19 32 30"/><circle cx="135" cy="57" r="7" fill="#ffac86"/></g><g stroke="#efa988" stroke-width="1.6" stroke-linecap="round"><path d="M194 23v14m-7-7h14M23 89v10m-5-5h10"/></g></svg>'
- body.innerHTML='<form id="create"><section class="intake"><div class="row"><h1>새 작업</h1><div class="switch"><select id="source" aria-label="시작 단계" hidden><option>JPG</option><option>RAW</option></select><button type="button" data-start="1">촬영본</button><button type="button" data-start="0">이보토 완료본</button></div></div><div id="drop">'+art+'<h2 id="folderName">사진 폴더를 선택하세요</h2><span class="muted" id="types"></span><button type="button" id="pick">'+icon('folder')+'폴더 선택</button><button type="button" class="flat" id="specify">경로 직접 입력</button><input id="pathText" hidden name="folder" placeholder="/Users/…"></div><h3>작업 순서</h3><div id="flow"></div></section><section class="inspector"><h2>작업 설정</h2><label>촬영일<input type="date" required name="day" value="'+[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')+'"></label><div id="hotconfirm"><b>이보토　'+h(a.preset||'브랜드 설정 필요')+'</b>'+check('confirm',false,'입출력 설정과 크레딧 사용 확인')+'</div><h3>진행 방식</h3><label class="choice"><input type="radio" value="review" name="mode" checked><span>대표 컷 승인 후 진행<small>각 폴더의 첫 컷을 먼저 확인합니다.</small></span></label><label class="choice"><input type="radio" value="auto" name="mode"><span>전체 자동 진행<small>불확실한 부위는 메모로 남깁니다.</small></span></label><label>추가 지침<textarea name="brief" maxlength="1400" rows="3" placeholder="이번 촬영에서 특별히 신경 쓸 부분"></textarea></label>'+check('ai',false,'선택한 AI에 이 작업의 사진 전송 승인 (필수)')+'<div id="batchOptions"></div>'+'<small>입력·시안의 축소 사진, 지침과 브랜드 학습 요약을 전송합니다. 컷마다 분석·검수로 2회, 재작업 시 최대 4회 모델을 호출합니다.</small><button class="primary" id="continue">작업 목록 확인'+icon('arrow')+'</button></section></form>'
- const f=$('create');batchPanel(f)
+ body.innerHTML='<form id="create"><section class="intake"><div class="row"><h1>새 작업</h1><div class="switch"><select id="source" aria-label="시작 단계" hidden><option>JPG</option><option>RAW</option></select><button type="button" data-start="1">촬영본</button><button type="button" data-start="0">이보토 완료본</button></div></div><div id="drop">'+art+'<h2 id="folderName">사진 폴더를 선택하세요</h2><span class="muted" id="types"></span><button type="button" id="pick">'+icon('folder')+'폴더 선택</button><button type="button" class="flat" id="specify">경로 직접 입력</button><input id="pathText" hidden name="folder" placeholder="/Users/…"></div><h3>작업 순서</h3><div id="flow"></div></section><section class="inspector"><h2>작업 설정</h2><label>촬영일<input type="date" required name="day" value="'+[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')+'"></label><div id="hotconfirm"><b>이보토　'+h(a.preset||'브랜드 설정 필요')+'</b>'+check('confirm',false,'입출력 설정과 크레딧 사용 확인')+'</div><h3>진행 방식</h3><label class="choice"><input type="radio" value="review" name="mode" checked><span>대표 컷 승인 후 진행<small>각 폴더의 첫 컷을 먼저 확인합니다.</small></span></label><label class="choice"><input type="radio" value="auto" name="mode"><span>전체 자동 진행<small>불확실한 부위는 메모로 남깁니다.</small></span></label><label>추가 지침<textarea name="brief" maxlength="1400" rows="3" placeholder="이번 촬영에서 특별히 신경 쓸 부분"></textarea></label>'+check('ai',false,'선택한 AI에 이 작업의 사진 전송 승인 (필수)')+check('ask',false,'상세 질문 · 보정 전 대표 사진으로 확인')+'<div id="batchOptions"></div>'+'<small>입력·시안의 축소 사진, 지침과 브랜드 학습 요약을 전송합니다. 컷마다 분석·검수로 2회, 재작업 시 최대 4회 모델을 호출합니다.</small><button class="primary" id="continue">승인하고 보정 시작'+icon('arrow')+'</button></section></form>'
+ const f=$('create');f.brandKey=b;batchPanel(f)
+ f.querySelector('h1').outerHTML='<select id="detailBrand" aria-label="작업 브랜드"></select>'
+ $('detailBrand').replaceChildren(...brandRows.filter(r=>!r.hidden).map(r=>new Option(r.name,r.id,false,r.id===b)))
+ $('detailBrand').onchange=e=>pickBrand(e.target.value,'new')
+ $('drop').insertAdjacentHTML('afterend','<div id="existing" class="panel" hidden><strong>기존 보정 완료 폴더입니다</strong><label>시작 기준<select id="inputVersion"><option value="original">1번 입력에서 새로 보정</option><option value="final">기존 완료본에 추가 보정</option></select></label><small id="pairNote"></small></div>')
+ const checkVersion=()=>{$('pairNote').textContent=$('inputVersion').value==='original'?'1번 입력과 기존 완료본을 짝지어 두 사진의 축소본을 선택한 AI와 비교합니다. 기존 완료본은 2번에서 확인합니다.':'이미 보정된 사진을 다시 처리합니다. 중복 보정에 유의하세요.';f.ai.checked=false}
+ $('inputVersion').onchange=checkVersion
  function choose(i){
  $('source').selectedIndex=i;$('hotconfirm').hidden=!i
  $('types').textContent=(i?'RAW · TIFF · JPG':'JPG · JPEG')+'　/　하위 폴더 포함'
@@ -270,11 +377,23 @@ function setup(){
  choose(+a.raw);f.mode.value=a.auto?'auto':'review'
  all('[data-start]').forEach(el=>el.onclick=()=>choose(+el.dataset.start))
  $('specify').onclick=()=>{f.folder.hidden=false;f.folder.focus();$('specify').hidden=true}
- f.folder.oninput=()=>{$('folderName').textContent=f.folder.value.split('/').filter(Boolean).pop()||'사진 폴더를 선택하세요'}
+ f.folder.oninput=()=>{$('existing').hidden=!f.folder.value.normalize('NFC').split('/').includes('보정최종본');if(!$('existing').hidden){choose(0);checkVersion()};$('folderName').textContent=f.folder.value.split('/').filter(Boolean).pop()||'사진 폴더를 선택하세요'}
  $('pick').onclick=async()=>{const r=await api('pick');if(r){f.folder.value=r;f.folder.oninput();f.folder.hidden=false;$('specify').hidden=true}}
- const plan=handoff?.brand===b?handoff:null;handoff=null
+ const draft=drafts.get(b),transfer=handoff?.brand===b?handoff:null
+ const plan=f.plan=transfer||draft?.plan;handoff=null;f.ask.checked=!!(transfer?.ask??draft?.ask??current().ask)
+ if(draft){f.day.value=draft.day;f.mode.value=draft.mode;choose(draft.source)}
  if(plan){f.brief.insertAdjacentHTML('afterend','<small>대화에서 가져온 지침을 확인하세요. 아래에서 모델과 사진 전송 범위를 확인하세요.</small>');f.brief.value=plan.text.slice(0,1400);if(plan.files.length){choose(0);f.folder.value='첨부 사진 '+plan.files.length+'장';f.folder.oninput();$('types').textContent=plan.files.map(v=>v.name).join(' · ');$('specify').hidden=$('pick').hidden=true;all('[data-start]').forEach(el=>el.disabled=true)}else if(plan.folder){f.folder.value=plan.folder;f.folder.oninput();f.folder.hidden=false;$('specify').hidden=true}}
- f.onsubmit=async e=>{e.preventDefault();if(!f.ai.checked)return toast('AI 사진 전송을 승인해 주세요.');if(!f.folder.value)return toast('입력 폴더를 선택하세요.');const send=plan?.files.length;await api(send?'upload-job':'create',{files:send?await encodeFiles(plan.files):[],date:f.day.value.slice(5).replace('-',''),folder:f.folder.value,which:batchProvider,choice:chosenAI(batchProvider),raw:!!$('source').selectedIndex,auto:f.mode.value==='auto',confirm:f.confirm.checked,ai:f.ai.checked,brief:f.brief.value});go('queue')}
+ if(draft&&!transfer){
+  f.brief.value=draft.brief
+  if(!plan?.files.length){f.folder.value=draft.folder;f.folder.oninput();f.folder.hidden=!draft.folder;$('specify').hidden=!!draft.folder;$('inputVersion').value=draft.base;checkVersion()}
+ }
+ if(plan?.files.length){
+  const change=document.createElement('button');change.type='button';change.textContent='첨부 대신 폴더 선택'
+  change.onclick=()=>{saveSetup();const d=drafts.get(b);d.plan=null;d.folder='';setup();$('pick').click()}
+  $('drop').append(change)
+ }
+ f.onsubmit=async e=>{e.preventDefault();if(!f.ai.checked)return toast('AI 사진 전송을 승인해 주세요.');if(!f.folder.value)return toast('입력 폴더를 선택하세요.');await startRetouch({brand:b,files:plan?.files||[],day:f.day.value,folder:f.folder.value,base:$('existing').hidden?'':$('inputVersion').value,which:provider,choice:chosenAI(provider),raw:!!$('source').selectedIndex,auto:f.mode.value==='auto',ask:f.ask.checked,confirm:f.confirm.checked,brief:f.brief.value},f)}
+
 }
 
 

@@ -60,12 +60,18 @@ def board(b):
     return dict(paths=sources.paths(b),usage=sum(p.stat().st_size for p in (LIB/b).glob("*") if p.is_file()),projects=projs,settings=profile(b),cases=cardlist,jobs=[snapshot(j) for j in jobs(b)],tools=dict(codex=bool(client('codex')),claude=bool(client('claude')),node=bool(shutil.which('node')),photoshop=bool(list(Path('/Applications').glob('Adobe Photoshop*'))),evoto=bool(list(Path('/Applications').glob('*Evoto*')))))
 def api(q,sid):
     op=q['op']
-    if op=='brands':return brandmgr.listing()
+    if op=='brands':return [dict(r,profile=profile(r['id'])) for r in brandmgr.listing()]
     if op=='brand-edit':return brandmgr.manage(q)
     b=q['b'];need(b in brands);n=q.get('project','')
     if op in ('account','sign-in','message','cancel','upload-job'):
         return assistant_ui.route(q,sid)
     if n:need(brand(n)==b)
+    if op=='intake':
+        import pairing
+        return pairing.intake(q)
+    if op=='startup':
+        return next((x for x in brands if any(j['name'] in active or j['state']=='답변 대기' for j in jobs(x))),None)
+    if op=='review-job':return snapshot(get(n))
     if op=='live':return live.status(n,q.get('count'))
     if op=='trash':return trash(n,q.get('id'))
     if op=='board':return board(b)
@@ -90,6 +96,21 @@ def api(q,sid):
         need(key and c.version==q['v'],'같은 이보토 입력의 완성본이 있을 때만 측정합니다.')
         return louie.gap(key,c.jpg)
     if op=='config':return profile(b,q['settings'])
+    if op=='reveal':
+        kind=q.get('kind')
+        if kind in ('draft','draft-psd'):
+            need(n not in srv.projects)
+            ext='jpg' if kind=='draft' else 'psd'
+            with mutex('진행검수'):
+                ready=[r for r in get(n)['rows'] if 'result'in r]
+                need(ready,'첫 시안이 생성되면 열 수 있습니다.')
+                for r in ready:link_result(path(n),r,ext)
+                target=safe(path(n),'진행검수/'+ext.upper())
+        else:
+            need(n in srv.projects and kind in ('jpg','psd'))
+            target=safe(srv.projects[n],'보정최종본' if kind=='jpg' else 'PSD')
+        need(target.is_dir(),'폴더가 아직 준비되지 않았습니다.')
+        subprocess.run(['/usr/bin/open',str(target)],check=True);return True
     if op=='pick':
         proc=subprocess.run(['osascript','-e','POSIX path of (choose folder with prompt "이 Mac에서 입력 폴더를 선택하세요")'],text=True,capture_output=True)
         return proc.stdout.strip()
@@ -187,6 +208,17 @@ class Hub(srv.Review):
             if not self.session():return self.send_error(403)
             args={k:v[0]for k,v in parse_qs(uri.query).items()}
             if p.startswith('/live/'):return live.send(self,norm(p))
+            if p.endswith(('/비교/index.html','/비교/pen.js')) and not p.startswith('/live/'):
+                parts=norm(p).split('/')
+                if len(parts)==6 and parts[1] in srv.projects and parts[2:5]==['HTML','자료','비교']:
+                    file=safe(srv.projects[parts[1]],'HTML/자료/비교/'+parts[-1])
+                    page=file.read_text()
+                    if file.suffix=='.js' and 'surfaces.forEach((svg,i)=>{svg.style.transform' in page:
+                        return self.send(H/'template/비교/pen.js','text/javascript; charset=utf-8')
+                    if file.suffix=='.html' and 'let area=-1,fullsize=false;' in page and 'function draw(){if(!row)return;' in page:
+                        fresh=(H/'template/비교/index.html').read_text()
+                        page=page[:page.index('function draw(){')]+fresh[fresh.index('let pixelLock='):fresh.index('const askRows=')]+page[page.index('const askRows='):]
+                        return self.send(page.replace('>고해상도</button>','>원본 해상도</button>').encode(),'text/html; charset=utf-8')
             if p=='/version':
                 c=Cut(args['project'],args['k']);side=args['side'];need(side in ('a','m','p'))
                 return self.send(c.image(side),'image/jpeg')

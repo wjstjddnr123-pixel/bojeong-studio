@@ -1,20 +1,21 @@
 'use strict'
-let brandRows=[],handoff=null
+let brandRows=[],handoff=null,chatBrand=''
 const labels={codex:'Codex',claude:'Claude'},accounts={},pendingLogins={},dialogs=new Map()
 let provider=localStorage.gyeolProvider==='claude'?'claude':'codex'
 const symbols={send:'M12 20V4m-7 7 7-7 7 7',stop:'M6 6h12v12H6z',clip:'M21 11 12 20A6 6 0 0 1 3 11L12 2a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l9-9',plus:'M12 5v14M5 12h14',edit:'M15 4H5Q3 4 3 6v13q0 2 2 2h13q2 0 2-2v-8 M10 11l9-9 3 3-9 9-4 1Z',spark:'M11 3Q11 12 2 12q9 0 9 9 0-9 9-9-9 0-9-9ZM19 2v6m-3-3h6',close:'M6 6l12 12M6 18 18 6',refresh:'M20 10a8 8 0 1 0-1 7M20 4v6h-6',brand:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M17.5 14v7M14 17.5h7'}
 Object.assign(glyphs,symbols)
-$('manage').innerHTML=icon('brand')+'관리';$('syncAccount').innerHTML=icon('refresh')
+$('syncAccount').innerHTML=icon('refresh')
 const brandLabel=()=>brandRows.find(r=>r.id===b)?.name||b
 function pickBrand(id,p='studio'){b=localStorage.brand=id;project=null;$('brand').value=b;modal.close();go(p)}
 async function loadBrands(items){
  brandRows=items||await api('brands',{project:''})
  const live=brandRows.filter(r=>!r.hidden)
+ if(chatBrand&&!live.some(r=>r.id===chatBrand))chatBrand=''
  if(!live.some(r=>r.id===b)){b=live[0].id;project=null}
  $('brand').replaceChildren(...live.map(r=>new Option(r.name,r.id,false,b===r.id)))
  $('brand').title=brandLabel()
 }
-$('manage').onclick=()=>brandPanel()
+
 function brandPanel(){
  pop('브랜드 관리','<div class="brandbox"><form id="createBrand"><input name="name" placeholder="새 브랜드 이름" maxlength="30" required><button class="primary">브랜드 추가</button></form><p>설정, 대화, 학습 사례를 브랜드별로 관리합니다. 숨겨도 작업 파일은 유지됩니다.</p>'+brandRows.map((r,i)=>'<div class="brandItem"><span class="mono">'+h(r.name.slice(0,1))+'</span><div><b>'+h(r.name)+'</b><small>'+(r.hidden?'숨김':r.id===b?'사용 중':'등록됨')+'　·　학습 '+r.count+'건</small></div><button data-rename="'+i+'">이름 변경</button><button data-hide="'+i+'">'+(r.hidden?'복구':'숨기기')+'</button>'+(r.hidden?'':'<button data-config="'+i+'">설정</button>')+'</div>').join('')+'</div>')
  async function change(params){
@@ -55,7 +56,7 @@ async function refreshOne(k,force=false){
  if($('accountView')?.dataset.k===k&&modal.open)accountPanel(k)
  if(accounts[k].state==='connected'&&pendingLogins[k]){clearInterval(pendingLogins[k]);delete pendingLogins[k];toast(labels[k]+' 연결 완료')}
 }
-function refreshAccounts(force=false){for(const k in labels)refreshOne(k,force)}
+function refreshAccounts(force=false){refreshOne(provider,force)}
 $('syncAccount').onclick=()=>refreshAccounts(true)
 function accountPanel(k){
  const a=accounts[k]||{state:'loading',bars:[]}
@@ -73,15 +74,15 @@ function accountPanel(k){
 setInterval(()=>{if(state&&!document.hidden)refreshAccounts()},90000)
 window.addEventListener('focus',()=>{if(state)refreshAccounts()})
 function decorateHeader(){
- provider=localStorage['provider/'+b]==='claude'?'claude':'codex'
+ provider=(localStorage.mainProvider||localStorage['provider/'+b])==='claude'?'claude':'codex';if(!accounts[provider])refreshOne(provider)
  composerOptions()
  $('top').innerHTML='<span class="local">작업실 연결됨</span>'+(page==='studio'?'<button id="resetThread">'+icon('edit')+'새 대화</button>':'')
  desktopHeader()
  if($('resetThread'))$('resetThread').onclick=()=>{const d=current();if(d.busy)return toast('먼저 응답을 중지해 주세요.');if(d.rows.length&&!confirm('현재 대화와 첨부를 비울까요?'))return;clearFiles(d);dialogs.delete(d.key);studio()}
 }
 function current(){
- const key=b+':'+provider
- if(!dialogs.has(key))dialogs.set(key,{key,brand:b,which:provider,rows:[],files:[],input:'',folder:'',busy:false})
+ const key=(chatBrand||'auto')+':'+provider
+ if(!dialogs.has(key))dialogs.set(key,{key,brand:chatBrand||b,which:provider,rows:[],files:[],input:'',folder:'',busy:false})
  return dialogs.get(key)
 }
 function clearFiles(d){for(const f of d.files)URL.revokeObjectURL(f.url);d.files=[]}
@@ -96,12 +97,29 @@ function ribbon(){
 function studio(){
  const d=current(),has=d.rows.length>0
  const hint=state.cases.filter(c=>c.source==='기준'||c.approved).length
- body.innerHTML='<div class="conversation '+(has?'started':'')+'"><div id="thread">'+(has?d.rows.map(r=>'<article class="'+r.role+'"><div>'+(r.role==='assistant'?logo(provider)+labels[provider]:'나')+'</div><section>'+h(r.text)+'</section>'+(r.names?'<small>'+h(r.names)+'</small>':'')+'</article>').join(''):'<div class="welcome">'+ribbon()+'<h1>어떤 보정을 시작할까요?</h1><p>'+h(brandLabel())+'　<span>·</span>　학습 사례 '+hint+'건</p></div>')+(d.busy?'<p class="thinking">답변을 준비하고 있습니다…</p>':'')+'</div><div class="dock">'+
+ body.innerHTML='<div class="conversation '+(has?'started':'')+'"><div id="thread">'+(has?d.rows.map(r=>'<article class="'+r.role+'"><div>'+(r.role==='assistant'?logo(provider)+labels[provider]:'나')+'</div><section>'+h(r.text)+'</section>'+(r.names?'<small>'+h(r.names)+'</small>':'')+'</article>').join(''):'<div class="welcome">'+ribbon()+'<h1>어떤 보정을 시작할까요?</h1><p>'+(chatBrand?h(brandRows.find(x=>x.id===chatBrand)?.name)+'　·　학습 사례 '+(brandRows.find(x=>x.id===chatBrand)?.count||0)+'건':'폴더를 붙여 넣으면 브랜드와 학습 기준을 찾습니다.')+'</p></div>')+(d.busy?'<p class="thinking">답변을 준비하고 있습니다…</p>':'')+'</div><div class="dock">'+
  (d.error?'<p class="warning">'+h(d.error)+'</p>':'')+
- '<form id="composer"><div id="attachments"></div><textarea id="prompt" maxlength="6000" rows="2" placeholder="사진을 첨부하고 원하는 보정을 말씀해 주세요"></textarea><div class="bar"><input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" id="files"><button type="button" id="addFile" title="사진 첨부">'+icon('clip')+'사진</button><button type="button" id="addFolder" title="보정할 원본 폴더 선택">'+icon('folder')+'작업 폴더</button><span class="grow"></span><span id="recipient"></span><button id="send" title="'+(d.busy?'응답 중지':'메시지 보내기')+'">'+icon(d.busy?'stop':'send')+'</button></div></form>'+
- '<div class="subbar"><span id="notice">전송 시 선택한 AI에 대화와 첨부 사진의 축소본을 보냅니다.</span><button id="prepare">보정 작업으로 이어가기 '+icon('arrow')+'</button></div>'+
+ '<form id="composer"><div id="attachments"></div><textarea id="prompt" maxlength="6000" rows="2" placeholder="폴더 경로나 사진을 넣고 보정을 요청하세요"></textarea><div class="bar"><select aria-label="보정 브랜드" id="chatBrand"></select><input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" id="files"><button type="button" id="addFile" title="사진 첨부">'+icon('clip')+'사진</button><button type="button" id="addFolder" title="보정할 원본 폴더 선택">'+icon('folder')+'작업 폴더</button><span class="grow"></span><span id="recipient"></span><button id="send" title="'+(d.busy?'응답 중지':'메시지 보내기')+'">'+icon(d.busy?'stop':'send')+'</button></div></form>'+
+ '<div class="subbar"><label class="askCheck"><input type="checkbox" id="askFirst">상세 질문</label><span id="notice">전송 시 선택한 AI에 대화와 첨부 사진의 축소본을 보냅니다.</span><button id="prepare">상세 설정</button><button id="quickStart">보정 시작 '+icon('arrow')+'</button></div>'+
  (!has?'<div id="starts">'+[['spark','보정 방향 추천','사진별로 필요한 보정과 보호할 부분을 짚어 주세요.'],['wave','몸선 검토','팔과 어깨, 허리의 전체 곡선을 보고 꺾인 곳을 표시해 주세요.'],['check','최종 검수','보정 전후를 비교해 배경 왜곡과 번짐, 의상 디테일을 확인해 주세요.']].map(([k,t,q])=>'<button data-fill="'+q+'">'+icon(k)+t+'</button>').join('')+'</div>':'')+'</div></div>'
  const field=$('prompt'),form=$('composer');composerOptions()
+ $('askFirst').checked=!!d.ask;$('askFirst').onchange=e=>d.ask=e.target.checked
+ const selector=$('chatBrand')
+ selector.add(new Option('브랜드 · Auto',''))
+ for(const row of brandRows.filter(r=>!r.hidden))selector.add(new Option(row.name,row.id))
+ selector.value=chatBrand
+ selector.onchange=()=>{
+  if(d.busy){selector.value=chatBrand;return toast('응답 중에는 브랜드를 변경할 수 없습니다.')}
+  chatBrand=selector.value
+  const target=current()
+  if(target!==d&&(d.files.length||d.folder||d.input)){
+    if(!target.input&&!target.files.length&&!target.folder){
+     Object.assign(target,{ask:d.ask,input:d.input,files:d.files,folder:d.folder})
+     Object.assign(d,{input:'',files:[],folder:''})
+    }else toast('선택한 브랜드의 작성 중인 대화를 불러왔습니다.')
+  }
+  studio()
+ }
  field.value=d.input
  const resize=()=>{field.style.height='auto';field.style.height=Math.min(175,field.scrollHeight)+'px';d.input=field.value}
  field.oninput=resize;resize()
@@ -112,7 +130,7 @@ function studio(){
  $('attachments').innerHTML=d.files.map((f,i)=>'<div class="chip"><img src="'+f.url+'"><span>'+h(f.name)+'</span><button type="button" data-remove="'+i+'">×</button></div>').join('')+(d.folder?'<div class="chip">'+icon('folder')+h(d.folder.split('/').filter(Boolean).pop())+'<button type="button" id="removeFolder">×</button></div>':'')
  all('[data-remove]').forEach(el=>el.onclick=()=>{URL.revokeObjectURL(d.files.splice(+el.dataset.remove,1)[0].url);attachments()})
  if($('removeFolder'))$('removeFolder').onclick=()=>{d.folder='';attachments()}
- $('notice').textContent=d.folder?'폴더는 작업 승인 후 사용합니다. 대화에 첨부한 사진과 브랜드 학습 요약이 전송됩니다.':'선택한 AI에 대화와 첨부 사진 축소본, 해당 브랜드의 학습 요약이 전송됩니다.'
+ $('notice').textContent=d.folder?'폴더를 지정하면 폴더 사진만 보정합니다. 전송 전 설정을 확인합니다.':'선택한 AI에 대화와 첨부 사진 축소본, 해당 브랜드의 학습 요약이 전송됩니다.'
  }
  attachments()
  function attach(list){
@@ -131,20 +149,26 @@ function studio(){
  form.ondragover=e=>{e.preventDefault();form.classList.add('drag')}
  form.ondragleave=()=>form.classList.remove('drag')
  form.ondrop=e=>{e.preventDefault();form.classList.remove('drag');attach(e.dataTransfer.files)}
+ $('quickStart').onclick=()=>intake(d,false)
  $('prepare').onclick=()=>{
- const last=d.rows.filter(m=>m.role==='assistant').at(-1),user=d.rows.filter(m=>m.role==='user').at(-1)
- handoff={brand:b,files:d.folder?[]:d.files.slice(),folder:d.folder,text:[d.input,user?.text,last?.text].filter(Boolean).join('\n')}
+ if(hasPath(d.input)||d.folder||d.files.length)return intake(d,true)
+ handoff=chatPlan()
  go('new')
  }
  field.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!d.busy)form.requestSubmit()}}
  form.onsubmit=async e=>{
  e.preventDefault()
- const ctx={choice:chosenAI(d.which),which:d.which,b:d.brand,project:''}
+ const ctx={choice:chosenAI(d.which),which:d.which,b:chatBrand||d.brand,project:'',autoBrand:!chatBrand}
  if(d.busy){d.cancelled=true;await api('cancel',ctx);return}
- if(d.folder&&!d.input.trim()&&!d.files.length){$('prepare').click();return}
+ if(hasPath(d.input)||d.folder||(d.files.length&&/보정해|보정\s*(시작|진행|부탁)|작업\s*(시작|진행)|수정해/.test(d.input)))return intake(d,false)
  if(accounts[d.which]?.state!=='connected'){accountPanel(d.which);return}
  const text=d.input.trim()||(d.files.length?'첨부한 사진의 보정 방향을 제안해 주세요.':'')
  if(!text){if(d.folder)$('prepare').click();else field.focus();return}
+ if(!chatBrand&&d.files.length){
+   const probe=await api('intake',{project:'',folder:'',brief:text,names:d.files.map(x=>x.name)})
+   if(!probe.detected)return toast('사진에서 브랜드를 구분하기 어렵습니다. 대화창에서 브랜드를 선택해 주세요.')
+   ctx.b=probe.detected;ctx.autoBrand=false
+ }
  const history=d.rows.slice(-10).map(({role,text})=>({role,text})),files=d.files.slice()
  d.busy=true;d.error='';d.cancelled=false;d.input=''
  d.rows.push({role:'user',text,names:files.map(v=>v.name).join(' · ')});studio()

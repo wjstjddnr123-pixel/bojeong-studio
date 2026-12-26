@@ -26,11 +26,24 @@ def validate(value,fmt):
     elif kind=='array':
         need(type(value)==list and len(value)<=64)
         for v in value:validate(v,fmt['items'])
+    elif kind=='boolean':need(type(value)is bool)
+    elif kind=='integer':need(type(value)is int)
     elif kind=='number':need(type(value) in (int,float) and math.isfinite(value))
     else:need(type(value)==str and len(value)<=1600 and ('enum'not in fmt or value in fmt['enum']))
     return value
 
+running=set()
 def call(wd,images,text,fmt,settings):
+    cache=settings.get('_checkpoint')
+    if not cache:return query(wd,images,text,fmt,settings)
+    digest=hashlib.sha256(dump(['v1',settings['which'],settings.get('choice'),text,fmt,[sha(Path(im)) for im in images]]).encode()).hexdigest()
+    file=Path(cache)/(digest+'.json')
+    if file.exists():return validate(read(file),fmt)
+    result=query(wd,images,text,fmt,settings)
+    atomic(file,dump(result))
+    return result
+
+def query(wd,images,text,fmt,settings):
     which=settings['which'];choice=settings.get('choice',{})
     exe=bridge.client(which)
     need(exe and bridge.account(which)['state']=='connected','선택한 AI에 로그인한 뒤 다시 실행하세요. 해당 컷은 대기 중입니다.')
@@ -48,7 +61,16 @@ def call(wd,images,text,fmt,settings):
         else:
             schema.write_text(dump(fmt))
             args[-1:]=['--output-schema',str(schema),'-o',str(output),'-']
-        r=subprocess.run(args,input=stdin,text=True,capture_output=True,cwd=root,env=bridge.env(),timeout=480)
+        proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,cwd=root,env=bridge.env(),start_new_session=True)
+        running.add(proc)
+        try:
+            out,err=proc.communicate(stdin,timeout=480)
+            r=subprocess.CompletedProcess(args,proc.returncode,out,err)
+        finally:
+            running.discard(proc)
+            bridge.stop(proc)
+            try:proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:proc.kill();proc.wait()
         result=None
         if which=='claude':
             for line in r.stdout.splitlines():
@@ -76,6 +98,14 @@ def training(b):
         size+=len(line);lines.append(line)
     return {k:db[k]for k in list(db)[:len(lines)]},'\n'.join(lines)
 
+def reference(b,brief,settings):
+    if b==L and settings.get('curveMode',True):
+        import curves
+        db,base,catalog=curves.rulebook(b,brief,settings)
+        return db,base+'\n'+catalog,base
+    db,rules=context(b,brief,settings)
+    return db,rules,rules.partition('\n승인 사례 [')[0]
+
 def context(b,brief,settings):
     path=LIB/b/'보정기준.md'
     db,examples=training(b)
@@ -96,7 +126,7 @@ detail이 켜져 있을 때만 작은 피부 잡티 details(최대 8곳, 반경 
 def xy(pt):
     x,y=pt['x'],pt['y'];need(0<=x<=1 and 0<=y<=1,'좌표 범위 오류');return x,y
 def polygon(poly,limit=.18):
-    need(3<=len(poly)<=18)
+    need(3<=len(poly)<=32)
     p=[xy(q)for q in poly];a=np.array(p,np.float32)
     need(.000001<cv.contourArea(a)<=limit)
     return p

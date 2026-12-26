@@ -133,7 +133,7 @@ final class Studio:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDeleg
   _=sub("윈도우",[("최소화",#selector(NSWindow.performMiniaturize(_:)),"m"),("닫기",#selector(NSWindow.performClose(_:)),"w")])
   NSApp.mainMenu=menu
   win=NSWindow(contentRect:NSRect(x:0,y:0,width:1280,height:824),styleMask:[.titled,.resizable,.closable,.miniaturizable],backing:.buffered,defer:false)
-  win.title="보정스튜디오";win.isReleasedWhenClosed=false;win.minSize=NSSize(width:940,height:680)
+  win.title="보정스튜디오 1.2.2";win.isReleasedWhenClosed=false;win.minSize=NSSize(width:940,height:680)
   defaults.register(defaults:["repo":"wjstjddnr123-pixel/bojeong-studio"])
   let config=WKWebViewConfiguration()
   workspace.configure(config)
@@ -209,7 +209,7 @@ final class Studio:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDeleg
     let data=try Data(contentsOf:zip,options:.mappedIfSafe)
     let sig=try Data(contentsOf:zip.appendingPathExtension("sig"))
     guard key.isValidSignature(sig,for:Data(SHA256.hash(data:data))) else{_=alert("서명이 일치하지 않습니다. 설치하지 마세요.");return}
-    _=alert("배포 서명 확인 완료","현재 버전 1.2.1  ·  다운로드 "+msg+"\n작업 종료 후 압축을 풀고 보정스튜디오.app만 교체하세요.")
+    _=alert("배포 서명 확인 완료","현재 버전 1.2.2  ·  다운로드 "+msg+"\n작업 종료 후 압축을 풀고 보정스튜디오.app만 교체하세요.")
     NSWorkspace.shared.activateFileViewerSelecting([zip])
    }catch{_=alert("다운로드 파일을 확인할 수 없습니다.")}
   }}
@@ -217,7 +217,7 @@ final class Studio:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDeleg
  }
  func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{return true}
  func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply{
-  if !test && proc.isRunning && !alert("보정스튜디오를 종료할까요?","진행 중인 보정과 검수가 끝났는지 확인하세요.",true){win.makeKeyAndOrderFront(nil);return .terminateCancel}
+  if !test && proc.isRunning && !alert("보정스튜디오를 종료할까요?","다음 실행 시 진행 중이던 보정을 이어갑니다. 완료된 컷과 저장된 AI 분석은 유지됩니다. 전송하지 않은 첨부는 보존되지 않습니다.",true){win.makeKeyAndOrderFront(nil);return .terminateCancel}
   closing=true;if proc.isRunning{proc.terminate()};return .terminateNow
  }
  func webView(_ w:WKWebView,decidePolicyFor a:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){

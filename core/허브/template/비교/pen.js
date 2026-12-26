@@ -266,7 +266,10 @@ ink = (() => {
     clearTimeout(timer);timer=setTimeout(flush,120);
   }
   function align(){
-    surfaces.forEach((svg,i)=>{svg.style.transform=panes[i].firstElementChild.style.transform});
+    surfaces.forEach((svg,i)=>{
+      const a=panes[i].firstElementChild.style
+      for(const key of ['transform','left','top','width','height'])svg.style[key]=a[key]
+    });
   }
   function paint(){
     for(const svg of surfaces)svg.setAttribute('viewBox','0 0 '+row.w+' '+row.h);

@@ -10,6 +10,9 @@ def main():
     os.dup2(2,1)
     import server as s
     s.prepare()
+    import pipeline,fcntl,director
+    guard=(s.CFG/'.보정작업.lock').open('a')
+    fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
     lock=threading.Lock()
     sid=s.secrets.token_urlsafe(32)
     class Request(s.Hub):
@@ -55,10 +58,12 @@ def main():
         with lock:
             output.write(header);output.write(payload);output.flush()
     def close(*_):
+        for task in list(director.running):s.assistant_ui.stop(task)
         for c in list(s.terms.values()):c.stop()
         for p in list(s.assistant_ui.jobs.values()):s.assistant_ui.stop(p)
         os._exit(0)
     signal.signal(signal.SIGTERM,close)
+    pipeline.recover()
     pool=ThreadPoolExecutor(max_workers=12)
     stream=sys.stdin.buffer
     try:

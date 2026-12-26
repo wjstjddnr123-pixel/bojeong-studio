@@ -30,7 +30,7 @@ function update(){
 function base(){const r=pane.getBoundingClientRect(),iw=venus?row.w:1067,ih=venus?row.h:1600,fit=Math.min(r.width/iw,r.height/ih)*z,w=iw*fit,h=ih*fit;return {r,w,h,x:r.width/2+(tx-.5)*w,y:r.height/2+(ty-.5)*h}}
 function paint(){
  raf=0;if(!active||!source||!field||!state||!image.complete)return;
- const {r,w,h,x,y}=base(),d=Math.min(devicePixelRatio,drawing?1:2,1850/Math.max(1,r.width,r.height)),W=Math.max(1,Math.round(r.width*d)),H=Math.max(1,Math.round(r.height*d));
+ const {r,w,h,x,y}=base(),d=Math.min(devicePixelRatio,Math.sqrt(16000000/Math.max(1,r.width*r.height))),W=Math.max(1,Math.round(r.width*d)),H=Math.max(1,Math.round(r.height*d));
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
  let box=ctx.createImageData(W,H),dst=box.data,U=field.gw,V=field.gh,amt=field.amt;
  const freeze=type.value==='freeze'||type.value==='thaw';

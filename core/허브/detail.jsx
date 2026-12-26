@@ -76,6 +76,20 @@
      doc.selection.select([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]]);doc.selection.invert();doc.selection.clear();doc.selection.deselect();
     }
    }
+   if(a.ceiling && a.ceiling.length){
+     stamp('천장 · 소형 기기');
+     for(var ci=0;ci<a.ceiling.length;ci++){
+       var box=a.ceiling[ci],x1=box[0]*a.w,y1=box[1]*a.h,x2=box[2]*a.w,y2=box[3]*a.h;
+       doc.selection.select([[x1,y1],[x2,y1],[x2,y2],[x1,y2]],SelectionType.REPLACE,0,true);
+       doc.selection.feather(Math.max(1,Math.min(4,(x2-x1)/12)));
+       var fill=new ActionDescriptor();
+       fill.putEnumerated(charIDToTypeID('Usng'),charIDToTypeID('FlCn'),stringIDToTypeID('contentAware'));
+       fill.putUnitDouble(charIDToTypeID('Opct'),charIDToTypeID('#Prc'),100);
+       fill.putEnumerated(charIDToTypeID('Md  '),charIDToTypeID('BlnM'),charIDToTypeID('Nrml'));
+       executeAction(charIDToTypeID('Fl  '),fill,DialogModes.NO);
+       doc.selection.deselect();
+     }
+   }
    if(a.detail.length){
        var patch=stamp('피부 · 국소 잡티');
        for(var i=0;i<a.detail.length;i++){
