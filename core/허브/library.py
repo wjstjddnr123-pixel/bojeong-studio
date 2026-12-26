@@ -42,7 +42,7 @@ def save_rows(b,rows):
     os.replace(f.name,p)
 def cards():
     from louie import describe
-    return [dict(id=k,brand=b,title=t,note=describe(k) if b==L else n,source='기준',linked=bool(files),stages=['촬영본','이보토','완성본']) for k,(b,files,t,n)in BASE.items()]+[{k:v for k,v in r.items() if k not in ('feature','sha')}for r in samples()]
+    return [dict(id=k,brand=b,title=t,note=describe(k) if b==L else n,source='기준',linked=bool(files),stages=['촬영본','이보토','완성본']) for k,(b,files,t,n)in BASE.items()]+[{k:v for k,v in r.items() if k not in ('feature','sha','sourceHashes')}for r in samples()]
 def media(key,ix):
     need(key in BASE and 0<=ix<3 and BASE[key][1],'원본 보관함을 연결하세요.')
     f=BASE[key][1][ix];need(sha(f)==META[key][ix][0],'보관함 파일이 바뀌었습니다.');return f
@@ -99,7 +99,11 @@ def insert(rows,b,r,approved=False):
         need(type(motion)is dict and set(motion)=={'pose','zones'} and len(motion['pose'])in (0,28))
         need(type(motion['zones'])is dict and len(motion['zones'])<=8 and all(re.fullmatch('(왼쪽|오른쪽) (승모근|상완|아래팔|드레스 허리)',k) for k in motion['zones']))
         need(all(type(x)in(int,float) and abs(x)<50 for x in [*motion['pose'],*motion['zones'].values()]))
-    rows.append(dict(id=key,motion=motion,approved=bool(approved and not conflict),conflict=conflict,direct=r.get('direct') is True,source='추가',linked=False,stages=[],**{k:r[k] for k in ('brand','title','feature','note','mode','sha','tone')}))
+    origin=r.get('sourceHashes',signs)
+    need(type(origin)is list and 1<=len(origin)<=4 and all(type(s)is str and re.fullmatch('[a-f0-9]{64}',s)for s in origin))
+    kind=r.get('kind','전후 사진')
+    need(type(kind)is str and len(kind)<=50)
+    rows.append(dict(id=key,kind=kind,sourceHashes=origin,motion=motion,approved=bool(approved and not conflict),conflict=conflict,direct=r.get('direct') is True,source='추가',linked=False,stages=[],**{k:r[k] for k in ('brand','title','feature','note','mode','sha','tone')}))
     return True
 def approve(key,value):
     need(type(value)is bool)

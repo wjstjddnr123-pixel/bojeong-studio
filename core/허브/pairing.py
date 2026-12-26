@@ -18,20 +18,16 @@ def connect(base,rows,b):
         name=norm(rel.relative_to('PSD').with_suffix('.jpg'))
         need(name not in ids,'중복되는 파일이 있습니다.')
         ids[name]=k
-    info={r['k']:r for r in js(safe(data,'data.js'))}
     for row in rows:
         target=Path(row['src']);key=ids.get(norm(target.relative_to(base)))
-        need(key in info and re.fullmatch('[DF][0-9]+',key),'기존 검수 번호를 확인할 수 없습니다. '+row['stem'])
-        a=info[key];n=a['n']
-        need(n==key[1:])
+        need(key and re.fullmatch('[DF][0-9]+',key),'기존 검수 번호를 확인할 수 없습니다. '+row['stem'])
+        n=key[1:]
         original=safe(data,'비교/full/'+n+'_a.jpg')
         need(original.is_file(),'1번 입력을 찾지 못했습니다. '+row['stem'])
-        with Image.open(original) as im,Image.open(target)as ref:
-            need(im.size==ref.size and im.getexif().get(274,1)==1,'입력과 기존 완료본의 해상도가 다릅니다. '+row['stem'])
+        with Image.open(original) as im:
+            need(im.getexif().get(274,1)==1,'입력 방향을 확인하세요.')
         row.update(src=str(original),signature=[original.stat().st_size,original.stat().st_mtime_ns],
-                   comparison=str(target),refSignature=row['signature'],sourceKey=key,
-                   feedback='기존 검수 기록 · '+str(a.get('title',''))[:100]+' '+str(a.get('note',''))[:350])
-
+                   comparison=str(target),refSignature=row['signature'],sourceKey=key)
 
 def intake(q):
     """Inspect only a user-selected folder's names and types. No provider or photo reads here."""

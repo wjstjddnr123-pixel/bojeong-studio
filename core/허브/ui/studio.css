@@ -145,3 +145,84 @@ footer [hidden],#workTabs[hidden]{display:none!important}
 label.askCheck{cursor:pointer;padding:6px 9px;border-radius:8px;background:#252628;border:1px solid #3d3f44}
 label.askCheck:has(input:checked){background:#38271e;border-color:#ae7254;color:#ffc09d}
 label.askCheck #askFirst{display:inline-block;width:15px;min-width:15px;height:15px;margin:0 3px 0 0;flex:none;padding:0}
+
+/* Learning and brand settings */
+#learnDesk{max-width:1500px;margin:0 auto;min-width:0}
+#learnDesk> .row{flex-wrap:wrap;gap:16px}
+#learnDesk h1{font-size:24px;margin:0 0 4px}
+#learnDesk small,#lessonEditor small,.brandLessons small{font-size:12px;color:#a8aab2}
+#learnDesk button:not(.caseLine),#learnDesk input,#learnDesk select{padding:8px 12px;font-size:13px}
+#attachLesson{display:inline-flex;gap:6px;align-items:center}
+#attachLesson svg{width:16px;height:16px}
+.lessonToolbar,.lessonInline,.lessonFooter{display:flex;align-items:center;gap:9px;min-width:0}
+.lessonToolbar{margin:22px 0 12px;flex-wrap:wrap}
+.lessonToolbar input{min-width:155px;width:clamp(160px,22vw,320px)}
+.lessonToolbar select,.lessonInline select{width:auto}
+.lessonToolbar span,.caseHead{font-size:12px;color:#999da7}
+.caseTable{border:1px solid #303237;border-radius:12px;overflow:hidden;background:#191a1d}
+.caseHead,#grid .caseLine{display:grid;grid-template-columns:44px minmax(125px,20%) minmax(72px,12%) minmax(0,1fr) 15px;gap:12px;align-items:center;text-align:left;padding:0 14px;height:34px}
+.caseHead{background:#242529;font-weight:600}
+#grid .caseLine{width:100%;border:0;border-radius:0;border-top:1px solid #292b30;background:none;font-size:12px;color:#aaadb6}
+#grid .caseLine:hover,#grid .caseLine:focus-visible{background:#2b2d32}
+.caseLine span,.caseLine b,.lessonInline .grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.caseLine b{font-weight:550;color:#e3e3e6}
+.caseLine i{font-size:16px;font-style:normal}
+.caseLine span:first-child{font-weight:550;font-size:11px}
+.emptyCase{padding:24px;text-align:center}
+#modal:has(#lessonEditor){width:min(820px,94vw);max-height:91vh;padding:24px 28px}
+#lessonEditor input[type=checkbox]{width:16px;flex:0 0 16px;accent-color:var(--mint)}
+#lessonEditor .grow{flex:1;min-width:0}
+#lessonEditor button,#lessonEditor input,#lessonEditor select{font-size:13px;padding:7px 11px}
+#lessonEditor select{max-width:210px}
+#lessonPick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 12px}
+#lessonPick button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:1px dashed #4a4c54;background:#222327;padding:16px;text-align:left;border-radius:11px}
+#lessonPick button:hover{border-color:var(--mint);background:#2f2826}
+#lessonPick svg{color:var(--mint);width:19px;height:19px;margin-bottom:6px}
+#lessonPick b{font-size:15px}
+#lessonPick span,#picked,.lessonFooter span{font-size:12px;color:#acafb8}
+#picked{max-height:112px;overflow:auto;margin:10px 0}
+#picked small{width:72px;color:#ffba91}
+#picked button{padding:3px 8px}
+#lessonPairs{max-height:35vh;overflow:auto}
+#lessonPairs summary{color:#ffbf98;cursor:pointer;font-size:13px}
+#lessonPairs details{margin:6px 0 10px;overflow-wrap:anywhere}
+.lessonRow{border-top:1px solid var(--line);padding:10px 4px;font-size:13px}
+.lessonRow .lessonInline+.lessonInline{margin-top:12px}
+.lessonRow textarea{font-size:13px;line-height:1.55;width:100%;margin:8px 0}
+#lessonEditor .warm{color:#ffbc92}
+.lessonFooter{justify-content:space-between;border-top:1px solid #37393e;padding-top:16px;margin-top:18px}
+.lessonFooter span{flex:1;overflow-wrap:anywhere}
+#body:has(#config){max-width:1510px;padding:28px clamp(22px,3vw,56px) 65px}
+#body:has(#config) .panel{max-width:none}
+#body .brandGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px;margin:22px 0 32px}
+#body .brandCard{padding:20px 24px;gap:6px;min-height:133px}
+#body .brandCard b{font-size:20px}
+#body .brandCard small{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#config{padding:clamp(20px,2.6vw,38px);font-size:15px}
+#config .cols{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(28px,4vw,64px)}
+#config .cols>div{min-width:0}
+#config .cols h2{font-size:19px;margin-top:0}
+#config .check{min-height:31px;align-items:center}
+#config textarea{min-height:150px;line-height:1.65}
+#config code{overflow-wrap:anywhere;white-space:normal}
+#config label:has(textarea){margin-top:24px}
+#config .brandLessons{margin-top:22px;padding:19px;border:1px solid #383a3f;border-radius:11px;background:#191a1d}
+.brandLessons small{display:block;margin:6px 0 14px}
+dialog:has(.brandbox){width:min(840px,94vw);max-width:840px}
+.brandbox .brandItem{padding-block:17px}
+@media(max-width:1050px){#config .cols{grid-template-columns:minmax(0,1fr)}.caseHead,#grid .caseLine{grid-template-columns:34px minmax(110px,23%) minmax(0,1fr) 12px;gap:10px}.caseHead span:nth-child(3),#grid .caseLine span:nth-child(3){display:none}}
+
+
+#lessonEditor .lessonRow{margin:0;line-height:1.45}
+#lessonEditor .lessonRow>div{margin:0}
+#lessonEditor .lessonRow>div+div{margin-top:12px}
+#lessonEditor .lessonFooter{position:sticky;bottom:-24px;z-index:1;background:var(--card);padding:12px 0;margin-bottom:-12px}
+#lessonEditor .lessonInline input[type=checkbox],#lessonEditor label input[type=checkbox]{padding:0;margin:0}
+#lessonEditor .lessonInline{min-height:30px}
+#lessonEditor div#picked .lessonInline{min-height:22px}
+#lessonEditor div#picked button{padding:2px 7px}
+#lessonEditor #lessonPick button{padding:12px 14px}
+#lessonEditor label{margin:10px 0 5px}
+#lessonEditor .lessonInline select{max-width:190px}
+#reviewFilter{min-width:130px}
+#modal:has(#lessonEditor)>.row{position:sticky;top:-24px;background:var(--card);z-index:2;padding-block:8px}

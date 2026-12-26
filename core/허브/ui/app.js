@@ -44,6 +44,7 @@ all('[data-work]').forEach(el=>el.onclick=()=>{
 })
 async function go(p='gallery',n){
  saveSetup()
+ const previousPage=page
  const initial=!state
  clearTimeout(refresh);const seq=++epoch;page=p
  if(p==='settings')await loadBrands()
@@ -72,6 +73,7 @@ async function go(p='gallery',n){
  if(p==='gallery'&&liveNames.includes(project)){liveGallery(pending.find(j=>j.name===project),seq);return}
  if(p==='gallery'){let data=await api('cuts');if(seq!==epoch)return;rows=data;gallery()}
  else ({studio,archive,library,settings,new:setup,queue,guide})[p]()
+ if(previousPage!==p&&['settings','library'].includes(p)){document.querySelector('main').scrollTop=0;body.scrollTop=0;window.scrollTo(0,0)}
 }
 function grid(list,render,open){
  const g=$('grid');g.innerHTML=list.map((r,i)=>'<button class="tile" data-i="'+i+'">'+render(r)+'</button>').join('')||'<p>표시할 항목이 없습니다.</p>'
@@ -82,18 +84,19 @@ function card(src,title,desc,tag,cl='',badge=''){
 }
 function liveGallery(j,seq){
  rows=[]
- body.innerHTML='<div class="row"><div><div class="over">LIVE　 /　 '+h(j.name)+'</div><h1>사진 검수　<span id="liveCount" class="muted"></span></h1></div><div class="buttons"><button id="toQueue">작업 현황</button><button id="browseLive" class="primary">시안 비교　↗</button></div></div><progress id="liveProgress"></progress><div class="tools"><span id="liveStage"></span><span class="grow"></span><input id="filterLive" placeholder="컷 번호, 메모 검색"></div><p>'+(j.paired?'1 입력본　·　2 기존 완료본　·　3 새 시안':'1 원본　·　2 이보토 입력　·　3 새 시안')+'　 /　스페이스로 전환</p><div class="grid" id="grid"></div>'
+ body.innerHTML='<div class="row"><div><div class="over">LIVE　 /　 '+h(j.name)+'</div><h1>사진 검수　<span id="liveCount" class="muted"></span></h1></div><div class="buttons"><button id="toQueue">작업 현황</button><button id="browseLive" class="primary">시안 비교　↗</button></div></div><progress id="liveProgress"></progress><div class="tools"><span id="liveStage"></span><span class="grow"></span><select id="reviewFilter" aria-label="시안 필터" style="width:auto"><option value="">모든 시안</option><option value="solo">입력과 학습만</option><option value="attention">재검 필요</option><option value="old">이전 방식</option></select><input id="filterLive" placeholder="컷 번호, 메모 검색"></div><p>'+(j.paired?'1 입력본　·　2 기존 완료본　·　3 새 시안':'1 원본　·　2 이보토 입력　·　3 새 시안')+'　 /　스페이스로 전환</p><div class="grid" id="grid"></div>'
  $('toQueue').onclick=()=>go('queue')
  let folderButton=false
  let selectedRows=[],previous=''
  function draw(){
    const needle=$('filterLive').value.toLowerCase().trim()
-   selectedRows=j.rows.filter(r=>r.result&&[r.stem,r.result.memo,...r.result.alerts].join(' ').toLowerCase().includes(needle))
+   const mode=$('reviewFilter').value
+   selectedRows=j.rows.filter(r=>r.result&&(!mode||(mode==='solo'?r.result.inputOnly:mode==='old'?!r.result.inputOnly:reviewNeeded(r)))&&[r.stem,r.result.memo,...r.result.alerts].join(' ').toLowerCase().includes(needle))
    $('browseLive').disabled=!selectedRows.length
-   grid(selectedRows,r=>card('/live/'+enc(j.name)+'/비교/thumb/'+r.n+'_m.jpg?v='+enc(j.id),r.stem,r.result.memo,r.result.alerts.length?'확인 필요':'시안',r.result.alerts.length?'warm':'accent',r.sample?'대표 컷':''),r=>openLive(j,r))
+   grid(selectedRows,r=>card('/live/'+enc(j.name)+'/비교/thumb/'+r.n+'_m.jpg?v='+enc(j.id),r.stem,r.result.memo,reviewNeeded(r)?'재검 필요':r.result.verdict==='승인'?'AI 통과':'시안',reviewNeeded(r)?'warm':'accent',r.sample?'대표 컷':''),r=>openLive(j,r))
    if(!j.rows.some(r=>r.result))$('grid').innerHTML='<p>'+(j.running?'첫 시안을 준비하고 있습니다.':'아직 저장된 시안이 없습니다.')+' 완료되는 컷부터 자동으로 표시됩니다.</p>'
  }
- $('filterLive').oninput=draw
+ $('filterLive').oninput=draw;$('reviewFilter').onchange=draw
  $('browseLive').onclick=()=>{if(selectedRows.length)openLive(j,selectedRows[0])}
  function paint(){
   const ready=j.rows.filter(r=>r.result)
@@ -166,18 +169,7 @@ async function add(r){
 }
 $('undo').onclick=async()=>{if(!confirm(selected.num+'번의 직전 PSD와 JPG를 복원하시겠습니까? 현재 결과가 직전본으로 이동합니다.'))return;await api('restore',{k:selected.k,v:selected.v});$('back').click();toast('복원했습니다.')}
 $('learn').onclick=()=>add(selected)
-function library(){
- body.innerHTML='<div class="row"><h1>'+h(brandLabel())+' 학습 사례</h1><div class="buttons"><button id="import">ZIP 병합</button><button id="merge-local">Mac ZIP 병합</button><input type="file" id="zip" accept=".zip" hidden><button id="export">추가 사례 내보내기</button><button id="add" class="primary">＋ 전후 사진</button></div></div><p>'+state.cases.length+'건　·　'+(state.usage/1024).toFixed(1)+' KB　·　사진 없이 수치와 판단 기록만 보관합니다. 승인된 사례와 기준만 추천에 사용합니다.</p><div class="tools"><select id="kind"><option>전체</option><option>승인 대기</option><option>승인 완료</option><option>기준</option></select><input id="search" placeholder="검색"></div><div id="grid" class="entries"></div>'
- function draw(){const entries=[...state.cases].reverse().filter(c=>[true,c.approved===false,c.approved,c.source==='기준'][$('kind').selectedIndex]&&(c.title+c.note).includes($('search').value))
- $('grid').innerHTML=entries.map((c,i)=>'<button data-entry="'+i+'"><span class="'+(c.approved===false?'warm':'accent')+'">'+(c.source==='기준'?'기준':c.approved?'승인':'대기')+'</span><b>'+h(c.title)+'</b><span>'+h(c.note)+'</span><i>›</i></button>').join('')||'<p>해당하는 사례가 없습니다.</p>'
- all('[data-entry]').forEach(el=>el.onclick=()=>evidence(entries[+el.dataset.entry]))}
- if(b==='루이엔젤'&&state.cases.some(c=>c.source==='기준')){const btn=document.createElement('button');btn.textContent='드레스별 검증 결과';btn.onclick=benchmark;$('kind').after(btn)}
- $('search').oninput=draw;$('kind').onchange=draw;draw()
- $('add').onclick=()=>add();$('export').onclick=async()=>toast(await api('export'));$('import').onclick=()=>$('zip').click()
- $('merge-local').onclick=async()=>{const r=await api('import-local');toast('신규 '+r.added+'건 · 중복 '+r.duplicates+'건');go('library')}
- $('zip').onchange=async e=>{const f=e.target.files[0];if(f.size>195*1024**2)return toast('큰 파일은 Mac ZIP 병합을 사용하세요.');const r=await api('import',{files:[await fileData(f)]});toast('신규 '+r.added+'건 · 중복 '+r.duplicates+'건');go('library')}
-}
-
+function library(){learningDesk()}
 const check=(k,v,t)=>'<label class="check"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+t+'</label>'
 function settings(){
  const a=state.settings
@@ -186,10 +178,20 @@ function settings(){
  const a=r.profile||{}
  return '<button class="brandCard '+(r.id===b?'chosen':'')+'" data-profile="'+h(r.id)+'" '+(r.hidden?'disabled':'')+'><b>'+h(r.name)+'</b><small>'+(r.hidden?'숨김':'학습 '+r.count+'건 · '+(a.auto?'전체 자동':'대표 승인'))+'</small><span>'+h(a.preset||'이보토 미설정')+'</span><small>'+h(a.guide)+'</small></button>'
  }).join('')+'</div><h2>'+h(brandLabel())+' 세부 설정</h2>'
+ const config=$('config')
+ const guide=config.querySelector('textarea[name=guide]')
+ guide.rows=7
+ const left=config.querySelector('.cols>div')
+ const right=left.nextElementSibling
+ left.append(right.querySelector('label:has(textarea)'),right.querySelector('small'))
+ right.insertAdjacentHTML('beforeend','<div class="brandLessons"><b>학습 자료</b><small>사용 중 '+state.cases.filter(c=>c.source==='기준'||c.approved).length+'건　·　승인 대기 '+state.cases.filter(c=>c.approved===false).length+'건</small><div class="buttons"><button type="button" id="lessonsHere">학습 목록</button><button type="button" id="newLesson">영상·폴더 추가</button></div></div>')
+ $('lessonsHere').onclick=()=>go('library')
+ $('newLesson').onclick=lessonDialog
  $('editBrands').onclick=brandPanel
  all('[data-profile]').forEach(el=>el.onclick=()=>pickBrand(el.dataset.profile,'settings'))
  $('hot').onclick=()=>api('hot');$('config').onsubmit=async e=>{e.preventDefault();const f=e.target;await api('config',{settings:{preset:f.preset.value,guide:f.guide.value,arm:f.arm.checked,trap:!!f.trap?.checked,waist:!!f.waist?.checked,auto:f.auto.checked,raw:f.raw.checked,detail:f.detail.checked}});toast(brandLabel()+' 설정을 저장했습니다.');go('settings')}
 }
+function reviewNeeded(r){if(r.result.postReview)return true;return r.result.verdict?r.result.verdict!=='승인':!!r.result.alerts.length}
 const openedLogs=new Set(),asked=new Set(),answersDraft=new Map()
 function folderLinks(bar,name,done){
  for(const [kind,label] of done?[['jpg','JPG 폴더'],['psd','PSD 폴더']]:[['draft','시안 JPG'],['draft-psd','시안 PSD']]){
@@ -213,10 +215,10 @@ function queue(){
  body.innerHTML='<h1>작업 현황</h1><p>각 폴더의 첫 컷을 대표로 선택합니다. 완료된 촬영은 왼쪽 프로젝트에 표시됩니다.</p>'
  if(!state.jobs.length)body.innerHTML+='<div class="panel">진행 중인 작업이 없습니다.</div>'
  for(const j of state.jobs){
- const ready=j.rows.filter(r=>r.result),flag=ready.filter(r=>r.result.alerts.length)
+ const ready=j.rows.filter(r=>r.result),flag=ready.filter(reviewNeeded)
  const act=j.state==='보관'?'resume':j.running?'pause':j.state==='대표 승인'?'sample':j.state==='최종 승인'?'publish':'start'
  const box=document.createElement('section');box.className='panel'
- box.innerHTML='<div class="row"><h2>'+h(j.name.slice(0,4)+' '+brandLabel())+'　·　'+h(j.done?'완료 · 검수 폴더 저장됨':(j.resumed?'이어서 처리 중 · ':'')+j.state)+'</h2><b>'+ready.length+' / '+j.rows.length+'컷</b></div><progress max="'+j.rows.length+'" value="'+ready.length+'"></progress><p>'+h(j.paired?'1 입력본 · 2 기존 완료본 · 3 새 시안':j.raw?j.settings.preset:'이보토 JPG')+'　/　'+(j.ai?(h(labels[j.settings.which||'codex'])+' · '+h(j.settings.choice?.model||'기본 모델')+' · '+h(j.settings.choice?.effort||'기본 노력')):'실행 시 AI 연결 필요')+'　/　'+(j.mode==='전체'?'완전 자동':'단계별 승인')+'　/　확인 메모 '+flag.length+'건　'+h(j.current)+'</p><div class="warm">'+h(j.error)+'</div><div class="buttons"><button class="primary">'+({resume:'목록에 복귀',pause:'현재 컷 후 중단',sample:'대표 승인 후 나머지 실행',publish:'승인 후 최종 폴더 저장',start:j.state==='준비'?'실행':'다시 실행'})[act]+'</button><button>전체 파일 목록</button></div><div class="tools"></div>'
+ box.innerHTML='<div class="row"><h2>'+h(j.name.slice(0,4)+' '+brandLabel())+'　·　'+h(j.done?'완료 · 검수 폴더 저장됨':(j.resumed?'이어서 처리 중 · ':'')+j.state)+'</h2><b>'+ready.length+' / '+j.rows.length+'컷</b></div><progress max="'+j.rows.length+'" value="'+ready.length+'"></progress><p>'+h(j.paired?'1 입력본 · 2 기존 완료본 · 3 새 시안':j.raw?j.settings.preset:'이보토 JPG')+'　/　'+(j.ai?(h(labels[j.settings.which||'codex'])+' · '+h(j.settings.choice?.model||'기본 모델')+' · '+h(j.settings.choice?.effort||'기본 노력')):'실행 시 AI 연결 필요')+'　/　'+(j.mode==='전체'?'완전 자동':'단계별 승인')+'　/　재검 필요 '+flag.length+'건　'+h(j.current)+'</p><div class="warm">'+h(j.error)+'</div><div class="buttons"><button class="primary">'+({resume:'목록에 복귀',pause:'현재 컷 후 중단',sample:'대표 승인 후 나머지 실행',publish:'승인 후 최종 폴더 저장',start:j.state==='준비'?'실행':'다시 실행'})[act]+'</button><button>전체 파일 목록</button></div><div class="tools"></div>'
  box.querySelector('button').onclick=async()=>{const legacy=!j.ai&&['sample','start'].includes(act)
  if(legacy&&!confirm(labels[provider]+'에 남은 컷의 입력·결과와 학습 요약을 전송해 분석과 보정을 진행할까요?'))return
  await api('next',{project:j.name,action:act,ai:legacy,which:provider,choice:chosenAI(provider)});go('queue')}
@@ -244,7 +246,7 @@ function queue(){
  }
  if(j.removing)bar.querySelectorAll('button').forEach(el=>el.disabled=true)
  if(!j.done)ready.forEach(r=>{
-   const el=document.createElement('button');el.textContent=r.stem+(r.result.alerts.length?' ●':'')
+   const el=document.createElement('button');el.textContent=r.stem+(reviewNeeded(r)?' ●':'')
    el.title=[r.result.memo,...r.result.alerts].join(' · ');el.onclick=()=>openLive(j,r);box.lastChild.append(el)
  })
  if(ready.length){
@@ -360,13 +362,13 @@ $('projects').before(Object.assign(document.createElement('div'),{id:'noProject'
 function setup(){
  const a=state.settings,d=new Date()
  const art='<svg class="art" width="190" height="130" viewBox="0 0 220 144" fill="none"><g stroke="#745548" stroke-width="1.6"><rect transform="rotate(-14 95 71)" x="43" y="25" width="102" height="83" rx="9" fill="#2e2726"/><rect x="60" y="22" width="105" height="86" rx="9" fill="#3a302e"/></g><g transform="rotate(9 125 82)" stroke="#ffac86" stroke-width="2"><rect x="72" y="34" width="106" height="86" rx="9" fill="#272629"/><path d="M73 103l33-33 32 32m-12-12 19-19 32 30"/><circle cx="135" cy="57" r="7" fill="#ffac86"/></g><g stroke="#efa988" stroke-width="1.6" stroke-linecap="round"><path d="M194 23v14m-7-7h14M23 89v10m-5-5h10"/></g></svg>'
- body.innerHTML='<form id="create"><section class="intake"><div class="row"><h1>새 작업</h1><div class="switch"><select id="source" aria-label="시작 단계" hidden><option>JPG</option><option>RAW</option></select><button type="button" data-start="1">촬영본</button><button type="button" data-start="0">이보토 완료본</button></div></div><div id="drop">'+art+'<h2 id="folderName">사진 폴더를 선택하세요</h2><span class="muted" id="types"></span><button type="button" id="pick">'+icon('folder')+'폴더 선택</button><button type="button" class="flat" id="specify">경로 직접 입력</button><input id="pathText" hidden name="folder" placeholder="/Users/…"></div><h3>작업 순서</h3><div id="flow"></div></section><section class="inspector"><h2>작업 설정</h2><label>촬영일<input type="date" required name="day" value="'+[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')+'"></label><div id="hotconfirm"><b>이보토　'+h(a.preset||'브랜드 설정 필요')+'</b>'+check('confirm',false,'입출력 설정과 크레딧 사용 확인')+'</div><h3>진행 방식</h3><label class="choice"><input type="radio" value="review" name="mode" checked><span>대표 컷 승인 후 진행<small>각 폴더의 첫 컷을 먼저 확인합니다.</small></span></label><label class="choice"><input type="radio" value="auto" name="mode"><span>전체 자동 진행<small>불확실한 부위는 메모로 남깁니다.</small></span></label><label>추가 지침<textarea name="brief" maxlength="1400" rows="3" placeholder="이번 촬영에서 특별히 신경 쓸 부분"></textarea></label>'+check('ai',false,'선택한 AI에 이 작업의 사진 전송 승인 (필수)')+check('ask',false,'상세 질문 · 보정 전 대표 사진으로 확인')+'<div id="batchOptions"></div>'+'<small>입력·시안의 축소 사진, 지침과 브랜드 학습 요약을 전송합니다. 컷마다 분석·검수로 2회, 재작업 시 최대 7회 모델을 호출합니다. 같은 컷의 기준본을 연결하면 기준본과 확대 영역도 함께 비교합니다.</small><button class="primary" id="continue">승인하고 보정 시작'+icon('arrow')+'</button></section></form>'
+ body.innerHTML='<form id="create"><section class="intake"><div class="row"><h1>새 작업</h1><div class="switch"><select id="source" aria-label="시작 단계" hidden><option>JPG</option><option>RAW</option></select><button type="button" data-start="1">촬영본</button><button type="button" data-start="0">이보토 완료본</button></div></div><div id="drop">'+art+'<h2 id="folderName">사진 폴더를 선택하세요</h2><span class="muted" id="types"></span><button type="button" id="pick">'+icon('folder')+'폴더 선택</button><button type="button" class="flat" id="specify">경로 직접 입력</button><input id="pathText" hidden name="folder" placeholder="/Users/…"></div><h3>작업 순서</h3><div id="flow"></div></section><section class="inspector"><h2>작업 설정</h2><label>촬영일<input type="date" required name="day" value="'+[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')+'"></label><div id="hotconfirm"><b>이보토　'+h(a.preset||'브랜드 설정 필요')+'</b>'+check('confirm',false,'입출력 설정과 크레딧 사용 확인')+'</div><h3>진행 방식</h3><label class="choice"><input type="radio" value="review" name="mode" checked><span>대표 컷 승인 후 진행<small>각 폴더의 첫 컷을 먼저 확인합니다.</small></span></label><label class="choice"><input type="radio" value="auto" name="mode"><span>전체 자동 진행<small>불확실한 부위는 메모로 남깁니다.</small></span></label><label>추가 지침<textarea name="brief" maxlength="1400" rows="3" placeholder="이번 촬영에서 특별히 신경 쓸 부분"></textarea></label>'+check('ai',false,'선택한 AI에 이 작업의 사진 전송 승인 (필수)')+check('ask',false,'상세 질문 · 보정 전 대표 사진으로 확인')+'<div id="batchOptions"></div>'+'<small>입력·시안의 축소 사진, 지침과 브랜드 학습 요약을 전송합니다. 입력과 학습 자료를 사용합니다. 검수에는 이번 시안과 확대 사진을 함께 보냅니다. 분석·검수는 기본 2회, 재시도 포함 최대 6회입니다.</small><button class="primary" id="continue">승인하고 보정 시작'+icon('arrow')+'</button></section></form>'
  const f=$('create');f.brandKey=b;batchPanel(f)
  f.querySelector('h1').outerHTML='<select id="detailBrand" aria-label="작업 브랜드"></select>'
  $('detailBrand').replaceChildren(...brandRows.filter(r=>!r.hidden).map(r=>new Option(r.name,r.id,false,r.id===b)))
  $('detailBrand').onchange=e=>pickBrand(e.target.value,'new')
  $('drop').insertAdjacentHTML('afterend','<div id="existing" class="panel" hidden><strong>기존 보정 완료 폴더입니다</strong><label>시작 기준<select id="inputVersion"><option value="original">1번 입력에서 새로 보정</option><option value="final">기존 완료본에 추가 보정</option></select></label><small id="pairNote"></small></div>')
- const checkVersion=()=>{$('pairNote').textContent=$('inputVersion').value==='original'?'1번 입력과 기존 완료본을 짝지어 두 사진의 축소본을 선택한 AI와 비교합니다. 기존 완료본은 2번에서 확인합니다.':'이미 보정된 사진을 다시 처리합니다. 중복 보정에 유의하세요.';f.ai.checked=false}
+ const checkVersion=()=>{$('pairNote').textContent=$('inputVersion').value==='original'?'1번 입력과 학습 자료만 보정에 사용합니다. 기존 완료본은 시안 저장 후 검수 화면 2번에서만 확인합니다.':'이미 보정된 사진을 다시 처리합니다. 중복 보정에 유의하세요.';f.ai.checked=false}
  $('inputVersion').onchange=checkVersion
  function choose(i){
  $('source').selectedIndex=i;$('hotconfirm').hidden=!i

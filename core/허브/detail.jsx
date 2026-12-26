@@ -124,11 +124,11 @@
      tLayer.blendMode=BlendMode.LUMINOSITY;
    }
    if(a.factor)warp(a,(a.manual?'직접 적용 | ':'13 | ')+a.name);
-   if(a.referenceCurve && a.referenceCurve.length){
+   if(a.exposureCurve && a.exposureCurve.length){
      var spatial=new PNGSaveOptions();spatial.compression=1;spatial.interlaced=false;
      doc.saveAs(File(a.spatial),spatial,true,Extension.LOWERCASE);
-     var adjust=stamp('밝기 · 동일 컷 기준 곡선');
-     adjust.adjustCurves(a.referenceCurve);
+     var adjust=stamp('밝기 · 입력 분석');
+     adjust.adjustCurves(a.exposureCurve);
      adjust.blendMode=BlendMode.LUMINOSITY;
    }
    if(group.layers.length>1)seed.remove();else {seed.name='추가 수정 보류';seed.visible=false;}

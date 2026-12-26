@@ -9,15 +9,16 @@ def refresh(name):
     stamp=dest/'count'
     ready=[r for r in a['rows'] if 'result' in r]
     need(ready,'첫 컷 처리 중입니다.')
-    if read(stamp,-1)==[len(ready),'native123']:return dest
+    if read(stamp,-1)==[len(ready),'native124']:return dest
     for r in ready:
         s=r['result'];n=r['n'];k=r['k'];w,h=s['w'],s['h']
         pts=[[label,round(x*w),round(y*h),3.4]for label,x,y in s.get('spots',[])]
         pos=[w//2,h//2,1]
         areas[n]=dict(boxes=[['전체 구도',*pos],*pts,['중앙',w//2,h//2,3]],fabric=1+len(pts),pin=r['sample'])
-        title=s['tag']+' · '+('보정 시안' if s['moves'] or s['patches'] or s.get('tones') or s.get('ceiling') or s.get('referenceCurve') or s.get('healing') else '원본 유지')
+        title=s['tag']+' · '+('보정 시안' if s['moves'] or s['patches'] or s.get('tones') or s.get('ceiling') or s.get('referenceCurve') or s.get('exposureCurve') or s.get('healing') else '원본 유지')
         memo=' · '.join(filter(None,[s['memo'],*s['alerts']]))
-        if s['alerts']:questions[n]=dict(id='q'+k,title=title,note=memo,pos=pts[0][1:] if pts else pos,options=['추가 수정','현재 유지','판단 보류'])
+        reviews=s.get('qa',{}).get('reviews',[])
+        if s.get('postReview') or (reviews[-1]['verdict']!='승인' if reviews else s['alerts']):questions[n]=dict(id='q'+k,title=title,note=memo,pos=pts[0][1:] if pts else pos,options=['추가 수정','현재 유지','판단 보류'])
         rows.append(dict(k=k,n=n,g=r['g'],num=r['stem'],product=r['group'],v=1,w=w,h=h,title=title,note=memo,size=f'{w} × {h}',mk='fashion_'+r['g']+'_'+r['stem'],hub=True,url='#'))
     p.template(a,dest,rows,{},areas,questions)
     page=dest/'HTML/자료/비교/index.html'
@@ -30,7 +31,7 @@ def refresh(name):
     atomic(page,s)
     pen=page.parent/'pen.js'
     atomic(pen,pen.read_text().replace('const rows = new Map(items.map','const rows = window.livePens = new Map(items.map'))
-    atomic(stamp,dump([len(rows),'native123']));return dest
+    atomic(stamp,dump([len(rows),'native124']));return dest
 def saving(name,req=None):
     with mutex('진행검수'):
         if name in p.srv.projects:return marks.records(name,req)

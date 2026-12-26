@@ -27,7 +27,7 @@ def get(name):
     a=read(path(name)/'작업.json');need(a and a['name']==name);return a
 def snapshot(j):
     name=j['name']
-    return dict(j,id=identity(j),running=name in active,removing=(path(name)/'삭제요청').exists(),done=name in srv.projects,rows=[{**{k:r[k]for k in ('n','k','stem','sample','src')},**({'result':{k:r['result'].get(k) for k in ('alerts','memo','tag')}} if 'result'in r else {})}for r in j['rows']])
+    return dict(j,id=identity(j),running=name in active,removing=(path(name)/'삭제요청').exists(),done=name in srv.projects,rows=[{**{k:r[k]for k in ('n','k','stem','sample','src')},**({'result':dict({k:r['result'].get(k) for k in ('alerts','memo','tag','postReview')},inputOnly=r['result'].get('qa',{}).get('policy')=='input-only-1',verdict=(r['result'].get('qa',{}).get('reviews') or [{}])[-1].get('verdict'))} if 'result'in r else {})}for r in j['rows']])
 def identity(a):
     return a.get('id') or hashlib.sha256(dump([a['name'],a['rows'][0]['signature']]).encode()).hexdigest()
 def jobs(b):
@@ -120,11 +120,7 @@ def stage(a,row,src):
             if (folder/'삭제요청').exists():raise ValueError('삭제 요청')
             with lock:a.update(current=row['stem'],state=state);save(a)
         settings=dict(a['settings'],_checkpoint=str(cache))
-        if row.get('comparison'):
-            ref=Path(row['comparison'])
-            need([ref.stat().st_size,ref.stat().st_mtime_ns]==row['refSignature'],'기존 완료본이 변경되었습니다.')
-            settings['_comparison']=str(ref)
-        ps,j,cfg=engine.process(src,a['brand'],wd,row['k'],a['ai'],settings['guide']+'\n'+a['brief']+'\n'+row.get('feedback',''),settings,progress)
+        ps,j,cfg=engine.process(src,a['brand'],wd,row['k'],a['ai'],(settings['guide']+'\n'+a['brief']).strip(),settings,progress)
         need(ps!=j and all(p.resolve().parent==wd.resolve() and not p.is_symlink() for p in (ps,j)),'렌더링 경로 오류')
         dest=folder/'시안'/row['k'];dest.mkdir(exist_ok=True,parents=True)
         clone(src,wd/'input.jpg')
@@ -240,14 +236,10 @@ def ask_first(a,signal):
             if src:break
             a.update(state='이보토 대기');save(a);time.sleep(3)
         images.append(src)
-        if r.get('comparison'):
-            ref=Path(r['comparison'])
-            need([ref.stat().st_size,ref.stat().st_mtime_ns]==r['refSignature'],'기존 완료본이 변경되었습니다.')
-            images.append(ref)
     a.update(state='AI 상세 질문 준비',current='');save(a)
-    opts=dict(a['settings'],_checkpoint=str(folder/'재개'/'questions'))
+    opts=dict(a['settings'],_exclude=[sha(f) for f in images],_checkpoint=str(folder/'재개'/'questions'))
     rules=director.reference(a['brand'],opts['guide']+'\n'+a['brief'],opts)[1]
-    prompt=rules+'\n대표 사진을 순서대로 검토하세요. '+('두 장씩 입력과 비교본입니다. ' if a.get('paired') else '')+'브랜드 기준과 이번 요청만으로 정할 수 없는 실제 보정 선택을 최대 10개로 나누어 구체적으로 질문하세요. 각 질문은 대표 사진 순번과 부위, 가능한 선택, 자연스러운 권장안을 담은 존댓말로 쓰세요. 배경 보호, 원단, 실루엣, 국소 명암, 예외를 확인하고 이미 정해진 사항이나 사진과 무관한 질문은 제외하세요. 모호한 부분이 없으면 빈 목록을 반환하세요.'
+    prompt=rules+'\n대표 사진을 순서대로 검토하세요. '+'브랜드 기준과 이번 요청만으로 정할 수 없는 실제 보정 선택을 최대 10개로 나누어 구체적으로 질문하세요. 각 질문은 대표 사진 순번과 부위, 가능한 선택, 자연스러운 권장안을 담은 존댓말로 쓰세요. 배경 보호, 원단, 실루엣, 국소 명암, 예외를 확인하고 이미 정해진 사항이나 사진과 무관한 질문은 제외하세요. 모호한 부분이 없으면 빈 목록을 반환하세요.'
     with tempfile.TemporaryDirectory(dir=folder)as tmp:
         result=director.call(Path(tmp),images,prompt,director.obj(questions=director.arr(director.txt)),opts)
     questions=[x[:450]for x in result['questions'][:10] if x.strip()]

@@ -66,6 +66,9 @@ def api(q,sid):
     if op in ('account','sign-in','message','cancel','upload-job'):
         return assistant_ui.route(q,sid)
     if n:need(brand(n)==b)
+    if op.startswith('lesson-'):
+        import lessons
+        return lessons.route(q,b,sid)
     if op=='intake':
         import pairing
         return pairing.intake(q)
