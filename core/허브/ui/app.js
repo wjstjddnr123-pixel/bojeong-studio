@@ -368,7 +368,7 @@ function setup(){
  $('detailBrand').replaceChildren(...brandRows.filter(r=>!r.hidden).map(r=>new Option(r.name,r.id,false,r.id===b)))
  $('detailBrand').onchange=e=>pickBrand(e.target.value,'new')
  $('drop').insertAdjacentHTML('afterend','<div id="existing" class="panel" hidden><strong>기존 보정 완료 폴더입니다</strong><label>시작 기준<select id="inputVersion"><option value="original">1번 입력에서 새로 보정</option><option value="final">기존 완료본에 추가 보정</option></select></label><small id="pairNote"></small></div>')
- const checkVersion=()=>{$('pairNote').textContent=$('inputVersion').value==='original'?'1번 입력과 학습 자료만 보정에 사용합니다. 기존 완료본은 시안 저장 후 검수 화면 2번에서만 확인합니다.':'이미 보정된 사진을 다시 처리합니다. 중복 보정에 유의하세요.';f.ai.checked=false}
+ const checkVersion=()=>{$('pairNote').textContent=$('inputVersion').value==='original'?'1번 입력과 브랜드 학습으로 보정합니다. 루이엔젤은 입력만 AI로 전송하며 시안은 Mac에서 검사합니다. 기존 완료본은 검수 화면 2번에서 확인합니다.':'이미 보정된 사진을 다시 처리합니다. 중복 보정에 유의하세요.';f.ai.checked=false}
  $('inputVersion').onchange=checkVersion
  function choose(i){
  $('source').selectedIndex=i;$('hotconfirm').hidden=!i

@@ -3,14 +3,17 @@ from library import *
 from PIL import Image
 import copy, director as d, curves
 
-VERSION='input-only-1'
-plan=d.obj(**curves.plan['properties'],healing=d.arr(curves.series),midtones=d.num)
+VERSION='input-only-2'
+plan=d.obj(**curves.plan['properties'],healing=d.arr(curves.series),midtones=d.num,
+           meter=d.obj(wall=curves.series,skin=curves.series,white=curves.series,
+                       span=d.num,crop=d.enum('전체','상반신','디테일'),mode=d.enum('자동','유지','감소')))
 guide='''
 보정할 촬영의 1번 입력 한 장과 브랜드 학습 요약만 있습니다. 먼저 전신과 화면 네 모서리를 보세요. 편집이 필요한 부위를 빠뜨리지 않되 이미 정돈된 부분은 유지합니다.
 references는 자세, 가림, 드레스와 팔 위치가 비슷한 사례를 선택합니다. 측정치는 어깨 폭 기준이며 사진 폭과 혼동하지 마세요. 숫자보다 연결된 전체 곡선이 중요합니다. 이전 사례에서 얼굴이나 체형을 늘렸더라도 이를 재현하지 마세요.
 양팔을 각각 어깨부터 팔꿈치까지 따라가고 한 선에 두 언덕이 생기지 않도록 정돈합니다. 이어지는 외곽을 팔꿈치 전후로 인위적으로 나누지 마세요. 필요하면 하나의 긴 상완 경로로 처리합니다. 경계만 누르지 말고 가동선 전체를 포함하고 마스크와 이동선 사이 여유를 둡니다. 움직이는 팔 띠는 팔과 같이, 옆구리와 허리는 별도입니다. 허리부터 치마까지 이어지는 꺾임을 정돈합니다. 승모선은 목과 어깨 끝을 고정하고 목에서 갑자기 꺾이지 않도록 서서히 이동하세요. 베일 뒤에 가려져도 드러난 부분은 따로 확인합니다.
 detail이 켜져 있으면 확대가 필요한 겨드랑이·홍점을 확인하세요. healing은 좁은 갈래 주름, 붉은 트러블 또는 거친 자국만 Photoshop 내용 인식 채우기로 제거할 다각형 배열입니다. 각 다각형은 전체 좌표의 평면 배열, 폭·높이 각 75 이하, 면적 0.2% 이하 다섯 곳까지. 주름의 깊은 접점, 목선, 얼굴 점, 옷, 배경은 제외합니다. 같은 영역을 details와 중복하지 마세요. 빈 천장 기기는 테두리까지 포함합니다. 벽과 몰딩의 곡선을 최우선 보호합니다.
-midtones는 이번 사진의 인물 명암과 흰 드레스 질감을 보고 부드러운 밝기 보정의 중간톤 상승량을 8비트에서 0~9로 선택하세요. 기존 약한 밝기 보정 기준을 사용합니다. 적정하거나 흰옷이 날아갈 우려가 있으면 0. 임의의 균일값 금지.'''
+밝기는 촬영별 중간톤 커브의 35%를 적용합니다. meter의 wall은 배경의 대표 중간톤(좌우와 위아래 벽, 넓은 바닥, 배경 대부분이 창이면 커튼, 깊은 틈·점광원 제외), skin은 얼굴(볼, 이마), 가렸다면 노출된 팔과 목, white는 드레스의 중간 밝기 흰 원단입니다. 각 영역별로 균형 있게 3~7개 점을 골라 평면 배열 [x,y,x,y,...] 0~1000으로 입력하세요. 보이는 부분이 없으면 빈 배열. span은 어깨관절 사이 예상 폭(이미지 폭 1000 기준, 측면은 몸통 세로 길이의 62% 이상), crop은 전신·무릎 컷은 전체, 얼굴이 보이는 허리 컷은 상반신, 얼굴이 잘리거나 제품 확대일 때 디테일. mode는 보통 자동, 노출 변화가 금지되거나 이미 충분히 밝아 조정 불필요하면 유지, 밝은 하이라이트가 넓게 날아가면 감소. midtones는 표본 부족 시 대체할 0~9 정수.
+팔·승모·허리 곡선은 동일 자세의 학습 사례와 촬영 배율에 맞춰 실제 굴곡이 보이는 부위의 전체 길이를 포함합니다. 긴 선에 걸친 완만한 이동을 사용하고 양끝과 중앙 사이 중간점도 넣으세요. 직선 벽이 있는 곳과 뒤편 소품은 보호하세요. 특히 겨드랑이 갈래선, 팔꿈치 돌출, 위쪽 양 모서리의 반쯤 잘린 기기도 위치를 구체적으로 확인하세요.'''
 def settings_for(src,settings):
     clean={k:settings[k] for k in ('arm','trap','detail','waist','which','choice','_checkpoint') if k in settings}
     clean.update(curveMode=True,_exclude=[sha(src)])
@@ -33,14 +36,14 @@ verify='''
 보정이 부족하거나 누락됐으면 재작업, 보호가 우선이라 더 이상 안전하게 수정할 수 없으면 보류, 충분하면 승인하세요. 재작업일 때만 필요한 최소 변경을 적으세요. replace에 부족하거나 빠진 곡선을 완전한 마스크와 함께 입력 좌표로 새로 그립니다. 같은 이름은 교체합니다. cancel은 기존 곡선 중 삭제할 이름입니다. 연결된 상완과 아래팔 접점이 불룩하면 하나의 경로로 대체하세요. freeze는 추가 보호 영역, ceiling, healing, details, tones는 해당 종류를 수정할 때만 최종 전체 목록, 유지 시 빈 배열입니다. 좌표는 축소나 확대와 관계없이 입력 전체 좌표입니다. 실제 잔여 문제만 alerts에 기입하세요.
 '''
 
-def make_cfg(raw,settings,db,w,h):
+def make_cfg(raw,settings,db,w,h,src=None):
     import repair
     cfg=curves.interpret(copy.deepcopy(raw),settings,db,w,h)
     repair.add_healing(cfg,raw,settings)
     repair.protect_subject(cfg)
-    lift=max(0,min(9,round(raw['midtones'])))
-    if lift:
-        cfg['exposureCurve']=[[0,0],[36,36+round(lift*.43)],[116,116+lift],[196,196+round(lift*.61)],[242,242+round(lift*.12)],[255,255]]
+    if src is not None and 'meter' in raw:
+        import calibration
+        calibration.apply(src,cfg,db,raw)
     return cfg
 
 def edit(raw,v,rollback=False):
@@ -54,7 +57,9 @@ def edit(raw,v,rollback=False):
     for field in fields[1:]:
         if field in unsafe:updated[field]=[]
         if not rollback and v[field]:updated[field]=v[field]
-    if 'midtones' in unsafe:updated['midtones']=0
+    if 'midtones' in unsafe:
+        updated['midtones']=0
+        updated['meter']['mode']='유지'
     if not rollback:updated['freeze']+=v['freeze']
     if updated==raw:return None
     return updated
@@ -87,21 +92,31 @@ def process(src,wd,key,brief,options,progress,w,h):
     lab=np.zeros((round(h*scale),round(w*scale)),np.uint8)
     history=[];safe=None;attempts=[];hashes=[]
     for i in range(4):
-        try:cfg=make_cfg(raw,opt,db,w,h)
+        try:cfg=make_cfg(raw,opt,db,w,h,src)
         except ValueError:
             if i or safe:break
             raw=d.call(wd,[src],rules+curves.instructions+guide+'\n다각형 좌표 수 오류입니다. 모든 다각형을 4~12쌍으로 다시 작성하세요.',plan,opt)
-            cfg=make_cfg(raw,opt,db,w,h)
+            cfg=make_cfg(raw,opt,db,w,h,src)
         ps,j,bad=engine.render_plan(src,L,wd,key,cfg,lab,progress,i)
         attempts.append(sha(j))
         if bad:
             history.append(dict(verdict='보류',reason='보호 영역 검증 실패 · '+', '.join(sorted(bad)),damage=True,alerts=[]))
             break
+        if options.get('_onlyOriginal'):
+            # Paired validation mode sends only the input, including on retries.
+            # Never label a technical check as AI visual approval.
+            progress('입력 단독 검증 · 레이어와 보호 범위 확인')
+            cfg['qa'].update(guideHash=hashlib.sha256(rules.encode()).hexdigest(),caseCount=len(db),comparison=False,
+                policy=VERSION,inputHash=opt['_exclude'][0],outputHash=sha(j),analysisInputs=opt['_exclude'],
+                reviewInputs=[],draftHashes=attempts,planHash=hashlib.sha256(dump(raw).encode()).hexdigest(),
+                method='곡선',reviews=[],seconds=dict(total=round(time.monotonic()-start,2)))
+            cfg['memo']='입력 전용 · '+cfg['memo']
+            return ps,j,cfg
         progress('AI 전후 검수 · '+str(i+1)+'차')
         views=review_views(wd,src,j,cfg)
         hashes.append([sha(f)for f in views])
         examples=[z['note'] for z in cfg['refs']]
-        prompt=base+curves.instructions+guide+verify+'\n선택한 학습 기준 '+dump(examples)+'\n이번 조작 '+dump({k:raw[k]for k in (*fields,'midtones')})+'\n적용 제외 및 확인 메모 '+dump(cfg['alerts'])
+        prompt=base+curves.instructions+guide+verify+'\n선택한 학습 기준 '+dump(examples)+'\n이번 조작 '+dump({k:raw[k]for k in (*fields,'midtones','meter')})+' 실제 적용한 커브와 윤곽 보정량 '+dump([cfg.get('metering'),cfg.get('motionFit')])+'\n적용 제외 및 확인 메모 '+dump(cfg['alerts'])
         v=d.call(wd,views,prompt,review,opt)
         if v['unsafe']:v.update(damage=True)
         if v['damage']:v['verdict']='재작업'

@@ -9,7 +9,7 @@ def refresh(name):
     stamp=dest/'count'
     ready=[r for r in a['rows'] if 'result' in r]
     need(ready,'첫 컷 처리 중입니다.')
-    if read(stamp,-1)==[len(ready),'native124']:return dest
+    if read(stamp,-1)==[len(ready),'native125']:return dest
     for r in ready:
         s=r['result'];n=r['n'];k=r['k'];w,h=s['w'],s['h']
         pts=[[label,round(x*w),round(y*h),3.4]for label,x,y in s.get('spots',[])]
@@ -31,7 +31,7 @@ def refresh(name):
     atomic(page,s)
     pen=page.parent/'pen.js'
     atomic(pen,pen.read_text().replace('const rows = new Map(items.map','const rows = window.livePens = new Map(items.map'))
-    atomic(stamp,dump([len(rows),'native124']));return dest
+    atomic(stamp,dump([len(rows),'native125']));return dest
 def saving(name,req=None):
     with mutex('진행검수'):
         if name in p.srv.projects:return marks.records(name,req)

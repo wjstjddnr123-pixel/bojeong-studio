@@ -27,7 +27,7 @@ def get(name):
     a=read(path(name)/'작업.json');need(a and a['name']==name);return a
 def snapshot(j):
     name=j['name']
-    return dict(j,id=identity(j),running=name in active,removing=(path(name)/'삭제요청').exists(),done=name in srv.projects,rows=[{**{k:r[k]for k in ('n','k','stem','sample','src')},**({'result':dict({k:r['result'].get(k) for k in ('alerts','memo','tag','postReview')},inputOnly=r['result'].get('qa',{}).get('policy')=='input-only-1',verdict=(r['result'].get('qa',{}).get('reviews') or [{}])[-1].get('verdict'))} if 'result'in r else {})}for r in j['rows']])
+    return dict(j,id=identity(j),running=name in active,removing=(path(name)/'삭제요청').exists(),done=name in srv.projects,rows=[{**{k:r[k]for k in ('n','k','stem','sample','src')},**({'result':dict({k:r['result'].get(k) for k in ('alerts','memo','tag','postReview')},inputOnly=r['result'].get('qa',{}).get('policy') in ('input-only-1','input-only-2'),verdict=(r['result'].get('qa',{}).get('reviews') or [{}])[-1].get('verdict'))} if 'result'in r else {})}for r in j['rows']])
 def identity(a):
     return a.get('id') or hashlib.sha256(dump([a['name'],a['rows'][0]['signature']]).encode()).hexdigest()
 def jobs(b):
@@ -119,7 +119,7 @@ def stage(a,row,src):
         def progress(state):
             if (folder/'삭제요청').exists():raise ValueError('삭제 요청')
             with lock:a.update(current=row['stem'],state=state);save(a)
-        settings=dict(a['settings'],_checkpoint=str(cache))
+        settings=dict(a['settings'],_checkpoint=str(cache),_onlyOriginal=bool(a.get('paired')))
         ps,j,cfg=engine.process(src,a['brand'],wd,row['k'],a['ai'],(settings['guide']+'\n'+a['brief']).strip(),settings,progress)
         need(ps!=j and all(p.resolve().parent==wd.resolve() and not p.is_symlink() for p in (ps,j)),'렌더링 경로 오류')
         dest=folder/'시안'/row['k'];dest.mkdir(exist_ok=True,parents=True)

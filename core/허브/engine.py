@@ -92,7 +92,7 @@ def render_plan(f,brand_name,wd,key,cfg,lab,progress,i):
     else:args={'factor':0,'src':str(f),'w':cfg['w'],'h':cfg['h']}
     args.update(name=' · '.join(sections),healing=cfg.get('healing',[]),detail=cfg['patches'],tones=cfg['tones'],ceiling=cfg.get('ceiling',[]))
     if cfg.get('exposureCurve'):
-        args.update(exposureCurve=cfg['exposureCurve'],spatial=str(wd/f'pre-tone{i}.png'))
+        args.update(studioRGB=cfg.get('studioRGB',False),exposureCurve=cfg['exposureCurve'],exposureOpacity=cfg.get('exposureOpacity',100),spatial=str(wd/f'pre-tone{i}.png'))
     pd=wd/f'result{i}.psd';jp=wd/f'result{i}.jpg'
     args.update(psd=str(pd),jpg=str(jp),baseline=str(wd/'decoded.png'))
     progress('Photoshop 적용')

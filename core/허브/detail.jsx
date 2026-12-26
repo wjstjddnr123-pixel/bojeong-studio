@@ -129,7 +129,8 @@
      doc.saveAs(File(a.spatial),spatial,true,Extension.LOWERCASE);
      var adjust=stamp('밝기 · 입력 분석');
      adjust.adjustCurves(a.exposureCurve);
-     adjust.blendMode=BlendMode.LUMINOSITY;
+     adjust.blendMode=a.studioRGB ? BlendMode.NORMAL : BlendMode.LUMINOSITY;
+     adjust.opacity=a.exposureOpacity || 100;
    }
    if(group.layers.length>1)seed.remove();else {seed.name='추가 수정 보류';seed.visible=false;}
    if(doc.layers.length!==2||group.name!='보정')throw Error("nesting");
