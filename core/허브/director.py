@@ -63,11 +63,20 @@ def query(wd,images,text,fmt,settings):
             args[-1:]=['--output-schema',str(schema),'-o',str(output),'-']
         proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,cwd=root,env=bridge.env(),start_new_session=True)
         running.add(proc)
+        chat=settings.get('chatKey')
         try:
+            if chat:
+                with bridge.lock:
+                    need(chat not in bridge.jobs,'이미 처리 중인 대화가 있습니다.')
+                    bridge.jobs[chat]=proc
             out,err=proc.communicate(stdin,timeout=480)
             r=subprocess.CompletedProcess(args,proc.returncode,out,err)
         finally:
             running.discard(proc)
+            if chat:
+                with bridge.lock:
+                    if bridge.jobs.get(chat) is proc:bridge.jobs.pop(chat)
+                bridge.cache.pop(which,None)
             bridge.stop(proc)
             try:proc.wait(timeout=2)
             except subprocess.TimeoutExpired:proc.kill();proc.wait()

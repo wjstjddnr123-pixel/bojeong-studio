@@ -63,6 +63,8 @@ def main():
         for p in list(s.assistant_ui.jobs.values()):s.assistant_ui.stop(p)
         os._exit(0)
     signal.signal(signal.SIGTERM,close)
+    import revisions
+    revisions.recover()
     pipeline.recover()
     pool=ThreadPoolExecutor(max_workers=12)
     stream=sys.stdin.buffer

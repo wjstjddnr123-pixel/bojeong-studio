@@ -149,7 +149,7 @@ function openLive(j,r){
   }catch(e){status.textContent=e.message}
   if(panel.isConnected)poll=setTimeout(update,2000)
  }
- frame.onload=()=>{frame.contentWindow.focus();update()}
+ frame.onload=()=>{frame.contentWindow.focus();reviewTools(frame);update()}
  frame.src='/live/'+enc(j.name)+'/비교/index.html?cut='+enc(r.n)+'&full=1'
 }
 

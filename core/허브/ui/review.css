@@ -1,0 +1,58 @@
+.rd,.rdLine,#proofDesk{font-variant-numeric:tabular-nums}
+.rdLine,#rdTabs,#rdViews{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.rd .grow,#proofDesk .grow{flex:1}
+.rdLine>span,.rdLine small,.rdLine label,#rdSide small{font-size:12px;color:#a5a6ae}
+.rdLine label{display:flex;align-items:center;gap:8px}
+.rdLine :is(input,select,button),#proofDesk button{font-size:13px;border:1px solid #34353b;border-radius:8px;background:#202125;padding:7px 11px;white-space:nowrap;line-height:18px}
+.rdLine button:hover,#proofDesk button:hover{background:#323339;color:white}
+.rdLine .rdArr,#proofDesk .rdArr{font:21px/18px system-ui;height:34px;width:34px;padding:0 0 3px}
+#rdProject{font-size:18px;font-weight:620;background:transparent;border:none;color:#eeeef0}
+#rdFolders button{font-size:12px;color:#c6c6cc;background:transparent}
+.rdWarning{margin-top:14px;padding:11px 14px;border:1px solid #634738;background:#352820;color:#ffbf9d;border-radius:9px;font-size:13px}
+.rdStats{margin:22px 0 15px;padding:14px 16px;border:1px solid #303135;border-radius:12px;background:#1c1d20}
+.rdStats b{font-size:17px;margin-right:6px}
+.rdLine button.primary,#proofDesk button.primary{background:#ffad81;color:#281f19;font-weight:650;border-color:transparent}
+.rdLine button.primary:hover,#proofDesk button.primary:hover{background:#ffbc98}
+.rdLine button:disabled,#proofDesk button:disabled{opacity:.42;cursor:default}
+.rdTools{gap:8px;margin:0 0 20px}
+.rdTools select,.rdTools input{font-size:12px;background:#191a1d}
+#rdTabs,#rdViews{gap:2px;background:#101113;padding:3px;border-radius:9px}
+#rdTabs button,#rdViews button{border:0;background:none;color:#aaaab1;padding:6px 11px;border-radius:6px}
+#rdTabs button[aria-pressed=true],#rdViews button[aria-pressed=true]{background:#38302d;color:#ffbd98}
+#rdTabs span{font-size:11px;margin-left:3px;font-weight:600}
+#rdFind{width:132px}#rdScale{accent-color:#ffaf86;padding:0;width:92px;margin:0;cursor:pointer}
+#rdGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--size)),1fr));gap:18px 14px}
+#rdGrid>p{grid-column:1/-1;padding:32px;text-align:center;font-size:14px}
+.rdCard{background:none;border:0;min-width:0;padding:0;text-align:left}
+.rdCard>div{position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:9px;background:#101113;outline:1px solid #ffffff0d;outline-offset:-1px}
+.rdCard img{width:100%;height:100%;display:block;object-fit:contain}
+.rdCard:hover{background:none}
+.rdCard:hover>div,.rdCard.chosen>div{outline:2px solid #ffad81;outline-offset:1px}
+.rdCard b,.rdCard small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rdCard b{font-size:14px;font-weight:570;margin:9px 2px 3px}
+.rdCard small{font-size:12px;color:#91919a;margin-left:2px}
+.rdCard span,.rdBadge{background:#151619e8;color:#e9eaec;font-size:11px;font-weight:580;padding:4px 8px;border-radius:6px}
+.rdCard span{position:absolute;left:8px;top:8px}
+.rdCard[data-type=redo] span,.rdBadge[data-warn=true]{background:#412b21f5;color:#ffbf9d}
+.rdCard[data-type=draft] span{background:#1b3734f5;color:#a0ecd8}
+#proofDesk{position:fixed;inset:0;background:#17181a;z-index:32;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.proofTop,.proofBottom{padding:12px 18px;background:#191a1d;border-bottom:1px solid #303136}
+.proofBottom{border:0;border-top:1px solid #303136}
+#rdName{margin-left:10px}#rdNumber{font-weight:600;max-width:35vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rdPos,#rdFit{min-width:65px;text-align:center}
+.proofMain{display:grid;min-height:0;grid-template-columns:minmax(0,1fr) clamp(264px,24vw,352px)}
+#rdStage{position:relative;background:#0d0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;contain:strict}
+#rdStage img{position:absolute;max-width:none;max-height:none;flex:none;pointer-events:none;transform-origin:center center}
+#rdWait{color:#a0a1a8;font-size:13px}
+#rdSide{padding:23px 21px;border-left:1px solid #2d2e32;background:#1b1c1f;overflow:auto}
+#rdSide h3{font-size:15px;font-weight:620;margin:22px 0 9px}
+#rdSide p,#rdSide textarea{font-size:14px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere;white-space:pre-wrap;color:#c8c9d0;margin:0 0 12px}
+#rdSide hr{border:none;border-top:1px solid #323338;margin-top:20px}
+#rdSide summary{cursor:pointer;color:#aaaab2;font-size:12px;margin:4px 0}
+#rdSide textarea{width:100%;min-height:138px;resize:vertical;padding:11px;background:#121315;color:#f0f0f1;border-radius:8px}
+#rdSide textarea:focus{outline:1px solid #f6a77f}
+#rdSide>button{width:100%;margin:0 0 8px;padding:10px}
+#rdSide small{display:block;line-height:1.65}
+#rdSide .rdError,#rdSide .rdBusy{color:#ffbc98}
+.rdKeys{font-size:12px;color:#90919b;line-height:1.9;margin-top:26px}
+@media(max-width:1130px){.rdStats #rdSummary{max-width:190px}.rdLine{gap:5px}#rdTabs button,#rdViews button{font-size:12px;padding:6px 8px}.rdTools .grow{display:none}.rdLine select{max-width:112px}#rdProject{max-width:250px}}

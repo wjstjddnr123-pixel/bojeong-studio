@@ -149,7 +149,7 @@ def route(q,b,sid):
         with tempfile.TemporaryDirectory(dir=WORK)as tmp:
             result=inspect_one(job,opts,Path(tmp),clip)
         job['result']=result
-        return dict(note=result['note'],frames=result['frames'])
+        return dict(note=result['note'],frames=result['frames'],hashes=result['sourceHashes'])
     need(op=='lesson-save' and job.get('result'),'먼저 분석해 주세요.')
     result=job['result']
     item=dict(brand=b,mode=q.get('mode','수정'),note=q['note'].strip(),title=q['title'].strip(),sha=result['sha'],sourceHashes=result['sourceHashes'],kind=job['kind']+(' + 영상' if result['combined'] else ''),feature=[],tone=[])

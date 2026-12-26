@@ -78,11 +78,11 @@ function decorateHeader(){
  composerOptions()
  $('top').innerHTML='<span class="local">작업실 연결됨</span>'+(page==='studio'?'<button id="resetThread">'+icon('edit')+'새 대화</button>':'')
  desktopHeader()
- if($('resetThread'))$('resetThread').onclick=()=>{const d=current();if(d.busy)return toast('먼저 응답을 중지해 주세요.');if(d.rows.length&&!confirm('현재 대화와 첨부를 비울까요?'))return;clearFiles(d);dialogs.delete(d.key);studio()}
+ if($('resetThread'))$('resetThread').onclick=()=>{const d=current();if(d.busy)return toast('먼저 응답을 중지해 주세요.');if((d.rows.length||d.lesson||d.files.length||d.folder)&&!confirm('현재 대화와 첨부를 비울까요?'))return;clearFiles(d);dialogs.delete(d.key);studio()}
 }
 function current(){
  const key=(chatBrand||'auto')+':'+provider
- if(!dialogs.has(key))dialogs.set(key,{key,brand:chatBrand||b,which:provider,rows:[],files:[],input:'',folder:'',busy:false})
+ if(!dialogs.has(key))dialogs.set(key,{key,brand:chatBrand||b,which:provider,rows:[],files:[],input:'',folder:'',busy:false,ask:localStorage['detailAsk/'+(chatBrand||b)]==='true'})
  return dialogs.get(key)
 }
 function clearFiles(d){for(const f of d.files)URL.revokeObjectURL(f.url);d.files=[]}
@@ -97,13 +97,13 @@ function ribbon(){
 function studio(){
  const d=current(),has=d.rows.length>0
  const hint=state.cases.filter(c=>c.source==='기준'||c.approved).length
- body.innerHTML='<div class="conversation '+(has?'started':'')+'"><div id="thread">'+(has?d.rows.map(r=>'<article class="'+r.role+'"><div>'+(r.role==='assistant'?logo(provider)+labels[provider]:'나')+'</div><section>'+h(r.text)+'</section>'+(r.names?'<small>'+h(r.names)+'</small>':'')+'</article>').join(''):'<div class="welcome">'+ribbon()+'<h1>어떤 보정을 시작할까요?</h1><p>'+(chatBrand?h(brandRows.find(x=>x.id===chatBrand)?.name)+'　·　학습 사례 '+(brandRows.find(x=>x.id===chatBrand)?.count||0)+'건':'폴더를 붙여 넣으면 브랜드와 학습 기준을 찾습니다.')+'</p></div>')+(d.busy?'<p class="thinking">답변을 준비하고 있습니다…</p>':'')+'</div><div class="dock">'+
+ body.innerHTML='<div class="conversation '+(has?'started':'')+'"><div id="thread">'+(has?d.rows.map(r=>'<article class="'+r.role+'"><div>'+(r.role==='assistant'?logo(provider)+labels[provider]:'나')+'</div><section>'+h(r.text)+'</section>'+(r.names?'<small>'+h(r.names)+'</small>':'')+'</article>').join(''):'<div class="welcome">'+ribbon()+'<h1>무엇을 도와드릴까요?</h1><p>'+(chatBrand?h(brandRows.find(x=>x.id===chatBrand)?.name)+'　·　학습 사례 '+(brandRows.find(x=>x.id===chatBrand)?.count||0)+'건':'보정 시작부터 설정 변경, 학습과 검수까지 대화로 진행하세요.')+'</p></div>')+(d.busy?'<p class="thinking">요청을 확인하고 있습니다…</p>':'')+'</div><div class="dock">'+
  (d.error?'<p class="warning">'+h(d.error)+'</p>':'')+
- '<form id="composer"><div id="attachments"></div><textarea id="prompt" maxlength="6000" rows="2" placeholder="폴더 경로나 사진을 넣고 보정을 요청하세요"></textarea><div class="bar"><select aria-label="보정 브랜드" id="chatBrand"></select><input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" id="files"><button type="button" id="addFile" title="사진 첨부">'+icon('clip')+'사진</button><button type="button" id="addFolder" title="보정할 원본 폴더 선택">'+icon('folder')+'작업 폴더</button><span class="grow"></span><span id="recipient"></span><button id="send" title="'+(d.busy?'응답 중지':'메시지 보내기')+'">'+icon(d.busy?'stop':'send')+'</button></div></form>'+
+ '<form id="composer"><div id="attachments"></div><textarea id="prompt" maxlength="6000" rows="2" placeholder="사진을 첨부하거나 원하는 작업을 말씀해 주세요"></textarea><div class="bar"><select aria-label="보정 브랜드" id="chatBrand"></select><input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" id="files"><button type="button" id="addFile" title="사진 첨부">'+icon('clip')+'사진</button><button type="button" id="addFolder" title="보정할 원본 폴더 선택">'+icon('folder')+'작업 폴더</button><button type="button" id="teachFiles" title="보정 전후 폴더 · 작업 영상">'+icon('library')+'학습 자료</button><span class="grow"></span><span id="recipient"></span><button id="send" title="'+(d.busy?'응답 중지':'메시지 보내기')+'">'+icon(d.busy?'stop':'send')+'</button></div></form>'+
  '<div class="subbar"><label class="askCheck"><input type="checkbox" id="askFirst">상세 질문</label><span id="notice">전송 시 선택한 AI에 대화와 첨부 사진의 축소본을 보냅니다.</span><button id="prepare">상세 설정</button><button id="quickStart">보정 시작 '+icon('arrow')+'</button></div>'+
- (!has?'<div id="starts">'+[['spark','보정 방향 추천','사진별로 필요한 보정과 보호할 부분을 짚어 주세요.'],['wave','몸선 검토','팔과 어깨, 허리의 전체 곡선을 보고 꺾인 곳을 표시해 주세요.'],['check','최종 검수','보정 전후를 비교해 배경 왜곡과 번짐, 의상 디테일을 확인해 주세요.']].map(([k,t,q])=>'<button data-fill="'+q+'">'+icon(k)+t+'</button>').join('')+'</div>':'')+'</div></div>'
+ (!has?'<div id="starts">'+[['settings','설정 변경','앞으로 대표 승인으로 진행하고 상세 질문을 켜 줘.'],['library','대화로 학습','첨부한 자료를 보고 애매한 부분은 질문하면서 학습해 줘.'],['queue','작업 현황','현재 진행 중인 작업과 검수 가능한 컷 수를 알려 줘.']].map(([k,t,q])=>'<button data-fill="'+q+'">'+icon(k)+t+'</button>').join('')+'</div>':'')+'</div></div>'
  const field=$('prompt'),form=$('composer');composerOptions()
- $('askFirst').checked=!!d.ask;$('askFirst').onchange=e=>d.ask=e.target.checked
+ $('askFirst').checked=!!d.ask;$('askFirst').onchange=e=>{d.ask=e.target.checked;localStorage['detailAsk/'+(chatBrand||d.scope||b)]=String(d.ask)}
  const selector=$('chatBrand')
  selector.add(new Option('브랜드 · Auto',''))
  for(const row of brandRows.filter(r=>!r.hidden))selector.add(new Option(row.name,row.id))
@@ -112,8 +112,8 @@ function studio(){
   if(d.busy){selector.value=chatBrand;return toast('응답 중에는 브랜드를 변경할 수 없습니다.')}
   chatBrand=selector.value
   const target=current()
-  if(target!==d&&(d.files.length||d.folder||d.input)){
-    if(!target.input&&!target.files.length&&!target.folder){
+  if(target!==d&&!d.lesson&&(d.files.length||d.folder||d.input)){
+    if(!target.lesson&&!target.input&&!target.files.length&&!target.folder){
      Object.assign(target,{ask:d.ask,input:d.input,files:d.files,folder:d.folder})
      Object.assign(d,{input:'',files:[],folder:''})
     }else toast('선택한 브랜드의 작성 중인 대화를 불러왔습니다.')
@@ -128,7 +128,7 @@ function studio(){
  all('[data-fill]').forEach(el=>el.onclick=()=>{field.value=el.dataset.fill;resize();field.focus()})
  function attachments(){
  $('attachments').innerHTML=d.files.map((f,i)=>'<div class="chip"><img src="'+f.url+'"><span>'+h(f.name)+'</span><button type="button" data-remove="'+i+'">×</button></div>').join('')+(d.folder?'<div class="chip">'+icon('folder')+h(d.folder.split('/').filter(Boolean).pop())+'<button type="button" id="removeFolder">×</button></div>':'')
- all('[data-remove]').forEach(el=>el.onclick=()=>{URL.revokeObjectURL(d.files.splice(+el.dataset.remove,1)[0].url);attachments()})
+ all('[data-remove]').forEach(el=>el.onclick=()=>{URL.revokeObjectURL(d.files.splice(+el.dataset.remove,1)[0].url);d.lastPhotoHashes=[];attachments()})
  if($('removeFolder'))$('removeFolder').onclick=()=>{d.folder='';attachments()}
  $('notice').textContent=d.folder?'폴더를 지정하면 폴더 사진만 보정합니다. 전송 전 설정을 확인합니다.':'선택한 AI에 대화와 첨부 사진 축소본, 해당 브랜드의 학습 요약이 전송됩니다.'
  }
@@ -136,6 +136,7 @@ function studio(){
  function attach(list){
  for(const f of list){
  if(d.files.length>=8||d.files.reduce((n,z)=>n+z.file.size,0)+f.size>180000000){toast('한 번에 8장, 합계 180MB까지 첨부할 수 있습니다.');break}
+ if(f.type.startsWith('video/')){toast('작업 영상은 학습 자료에서 선택해 주세요.');openChatLessons(d);break}
  if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>45000000){toast('45MB 이내 JPG, PNG, WebP를 선택하세요.');continue}
  const name=f.name==='image.png'?'붙여넣기-'+Date.now()+'.png':f.name
  d.files.push({name,file:f,url:URL.createObjectURL(f)})
@@ -156,34 +157,7 @@ function studio(){
  go('new')
  }
  field.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!d.busy)form.requestSubmit()}}
- form.onsubmit=async e=>{
- e.preventDefault()
- const ctx={choice:chosenAI(d.which),which:d.which,b:chatBrand||d.brand,project:'',autoBrand:!chatBrand}
- if(d.busy){d.cancelled=true;await api('cancel',ctx);return}
- if(hasPath(d.input)||d.folder||(d.files.length&&/보정해|보정\s*(시작|진행|부탁)|작업\s*(시작|진행)|수정해/.test(d.input)))return intake(d,false)
- if(accounts[d.which]?.state!=='connected'){accountPanel(d.which);return}
- const text=d.input.trim()||(d.files.length?'첨부한 사진의 보정 방향을 제안해 주세요.':'')
- if(!text){if(d.folder)$('prepare').click();else field.focus();return}
- if(!chatBrand&&d.files.length){
-   const probe=await api('intake',{project:'',folder:'',brief:text,names:d.files.map(x=>x.name)})
-   if(!probe.detected)return toast('사진에서 브랜드를 구분하기 어렵습니다. 대화창에서 브랜드를 선택해 주세요.')
-   ctx.b=probe.detected;ctx.autoBrand=false
- }
- const history=d.rows.slice(-10).map(({role,text})=>({role,text})),files=d.files.slice()
- d.busy=true;d.error='';d.cancelled=false;d.input=''
- d.rows.push({role:'user',text,names:files.map(v=>v.name).join(' · ')});studio()
- try{
- const encoded=await encodeFiles(files)
- if(!d.cancelled){const answer=await api('message',{...ctx,files:encoded,history,text,consent:true})
- if(!d.cancelled)d.rows.push({role:'assistant',text:answer})}
- }catch(err){d.error=d.cancelled?'응답을 중지했습니다.':err.message}
- finally{
- if(d.cancelled||d.error){d.rows.pop();d.input=d.input||text}
- d.busy=false
- if(page==='studio'&&current()===d)studio()
- refreshOne(d.which,true)
- }
- }
+ form.onsubmit=e=>{e.preventDefault();sendStudio(d).catch(err=>{d.error=err.message;if(page==='studio'&&current()===d)studio()})}
+ mountControl(d)
 }
 for(const k in labels)drawMeter(k)
-

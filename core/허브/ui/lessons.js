@@ -23,13 +23,28 @@ function learningDesk(){
  if(b==='루이엔젤'&&state.cases.some(c=>c.source==='기준')){const btn=document.createElement('button');btn.textContent='드레스별 검증';btn.onclick=benchmark;$('transferLessons').before(btn)}
  $('kind').onchange=draw;$('search').oninput=draw;draw()
 }
-function lessonDialog(){
- const brand=b,which=provider,choice=chosenAI(which)
+function lessonDialog(options={}){
+ const brand=options.chatBrand||b,which=provider,choice=options.choice||chosenAI(which)
  const roles={before:'보정 전',evoto:'이보토',after:'보정 후',video:'작업 영상',auto:'혼합 폴더'}
  let files=[],role,token,entries=[],busy=false,stopping=false,dirty=false
  const call=(op,data={})=>api('lesson-'+op,{...data,b:brand,project:'',batch:token})
- pop(brandLabel()+' 학습 자료 추가','<section id="lessonEditor"><p class="muted">보정 전후 폴더를 선택한 다음 같은 컷의 작업 영상을 연결하세요. 연결한 영상의 체크박스는 별도 사례로도 분석할 때 선택하세요.</p><div id="lessonPick">'+['before','after','video'].map(k=>'<button data-role="'+k+'">'+icon(k==='video'?'clip':'folder')+'<b>'+roles[k]+'</b><span>'+(k==='video'?'MOV · MP4 등':'JPG · PNG · TIFF')+'</span></button>').join('')+'</div><div class="lessonInline"><button data-role="evoto">＋ 이보토 폴더</button><button data-role="auto">＋ 혼합 폴더</button><span class="grow"></span><button id="lessonScan" disabled>파일명으로 짝 맞추기</button></div><div id="picked"></div><div id="lessonPairs"></div><div id="lessonOptions" hidden><label>집중할 부분<input id="lessonFocus" maxlength="500" placeholder="예) 어깨 끝을 유지하면서 승모선을 다듬는 방법"></label><label class="check"><input id="lessonConsent" type="checkbox">'+h(labels[which])+'에 선택한 사진 축소본과 영상당 최대 12개 장면을 보내는 데 동의합니다.</label><small>영상 음성은 보내지 않습니다. 원본은 이동하지 않으며 승인한 요약만 보정에 사용합니다.</small></div><div class="lessonFooter"><span id="lessonProgress" role="status">선택한 자료가 없습니다.</span><button id="lessonStop" hidden>다음 분석 중지</button><button id="lessonRun" class="primary" disabled>선택 항목 분석</button></div></section>')
+ pop((brandRows.find(x=>x.id===brand)?.name||brandLabel())+' 학습 자료 추가','<section id="lessonEditor"><p class="muted">보정 전후 폴더를 선택한 다음 같은 컷의 작업 영상을 연결하세요. 연결한 영상의 체크박스는 별도 사례로도 분석할 때 선택하세요.</p><div id="lessonPick">'+['before','after','video'].map(k=>'<button data-role="'+k+'">'+icon(k==='video'?'clip':'folder')+'<b>'+roles[k]+'</b><span>'+(k==='video'?'MOV · MP4 등':'JPG · PNG · TIFF')+'</span></button>').join('')+'</div><div class="lessonInline"><button data-role="evoto">＋ 이보토 폴더</button><button data-role="auto">＋ 혼합 폴더</button><span class="grow"></span><button id="lessonScan" disabled>파일명으로 짝 맞추기</button></div><div id="picked"></div><div id="lessonPairs"></div><div id="lessonOptions" hidden><label>집중할 부분<input id="lessonFocus" maxlength="500" placeholder="예) 어깨 끝을 유지하면서 승모선을 다듬는 방법"></label><label class="check"><input id="lessonConsent" type="checkbox">'+h(labels[which])+'에 선택한 사진 축소본과 영상당 최대 12개 장면을 보내는 데 동의합니다.</label><small>영상 음성은 보내지 않습니다. 원본은 이동하지 않으며 승인한 요약만 보정에 사용합니다.</small></div><div class="lessonFooter"><span id="lessonProgress" role="status">선택한 자료가 없습니다.</span><button id="lessonStop" hidden>다음 분석 중지</button><button id="lessonRun" class="primary" disabled>선택 항목 분석</button></div></section>')
  const editor=$('lessonEditor')
+ if(options.onChat){
+  editor.classList.add('chatImport')
+  const button=document.createElement('button')
+  button.className='primary';button.id='chatTransfer';button.hidden=true;button.textContent='대화에서 질문 이어가기'
+  editor.querySelector('.lessonFooter').append(button)
+  button.onclick=()=>{
+   const chosen=entries.filter(x=>x.note?.trim())
+   if(!chosen.length||busy)return
+   const text=chosen.map(x=>x.kind+' · '+x.note).join('\n')
+   if(text.length>22000||chosen.length>100)return setProgress('자료를 나누어 분석해 주세요. 한 번에 100건, 요약 22,000자까지 가능합니다.')
+   modal.close()
+   options.onChat({text,hashes:chosen.flatMap(x=>x.hashes||[]),count:chosen.length,focus:$('lessonFocus').value})
+  }
+  $('lessonFocus').value=(options.focus||'').slice(0,500)
+ }
  const alive=()=>editor.isConnected&&modal.open
  const disable=v=>{
   busy=v;$('x').disabled=v
@@ -46,7 +61,8 @@ function lessonDialog(){
   discard();entries=[];$('lessonPairs').replaceChildren();$('lessonOptions').hidden=true;$('lessonRun').disabled=true
   $('lessonScan').disabled=!files.length
   $('picked').innerHTML=files.map((f,i)=>'<div class="lessonInline"><small>'+roles[f.role]+'</small><span class="grow" title="'+h(f.path)+'">'+h(f.path)+'</span><button data-remove="'+i+'" aria-label="첨부 제외">×</button></div>').join('')
-  all('[data-remove]').forEach(btn=>btn.onclick=()=>{if(canReset()){files.splice(+btn.dataset.remove,1);fileList()}})
+  editor.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{if(canReset()){files.splice(+btn.dataset.remove,1);fileList()}})
+  if($('chatTransfer'))$('chatTransfer').hidden=true
   setProgress(files.length?'자료 '+files.length+'개를 선택했습니다.':'선택한 자료가 없습니다.')
  }
  const canReset=()=>!busy&&(!entries.some(x=>x.note&&!x.saved)||confirm('미등록 분석을 지우고 목록을 다시 만들까요?'))
@@ -121,10 +137,17 @@ function lessonDialog(){
     setProgress((i+1)+' / '+todo.length+'　'+x.title+' 분석 중…')
     try{
      const res=await call('analyze',{which,choice,focus,index:x.index,clip:x.clip,consent:true})
-     x.note=res.note;x.error='';x.selected=false
+     x.note=res.note;x.hashes=res.hashes;x.error='';x.selected=false
     }catch(e){x.error=e.message}
    }
    setProgress('분석 완료 '+todo.filter(x=>x.note).length+'건 · 내용을 확인하고 등록하세요.')
-  }finally{disable(false);show();$('lessonConsent').checked=false;ready();$('lessonPairs').scrollIntoView({block:'nearest'})}
+  }finally{disable(false);show();$('lessonConsent').checked=false;ready();$('lessonPairs').scrollIntoView({block:'nearest'})
+   if($('chatTransfer'))$('chatTransfer').hidden=!entries.some(x=>x.note)
+  }
+ }
+ if(options.items?.length){
+  files=options.items
+  fileList()
+  $('lessonScan').click()
  }
 }

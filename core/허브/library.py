@@ -100,7 +100,7 @@ def insert(rows,b,r,approved=False):
         need(type(motion['zones'])is dict and len(motion['zones'])<=8 and all(re.fullmatch('(왼쪽|오른쪽) (승모근|상완|아래팔|드레스 허리)',k) for k in motion['zones']))
         need(all(type(x)in(int,float) and abs(x)<50 for x in [*motion['pose'],*motion['zones'].values()]))
     origin=r.get('sourceHashes',signs)
-    need(type(origin)is list and 1<=len(origin)<=4 and all(type(s)is str and re.fullmatch('[a-f0-9]{64}',s)for s in origin))
+    need(type(origin)is list and 1<=len(origin)<=400 and all(type(s)is str and re.fullmatch('[a-f0-9]{64}',s)for s in origin))
     kind=r.get('kind','전후 사진')
     need(type(kind)is str and len(kind)<=50)
     rows.append(dict(id=key,kind=kind,sourceHashes=origin,motion=motion,approved=bool(approved and not conflict),conflict=conflict,direct=r.get('direct') is True,source='추가',linked=False,stages=[],**{k:r[k] for k in ('brand','title','feature','note','mode','sha','tone')}))

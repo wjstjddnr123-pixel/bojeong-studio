@@ -60,7 +60,7 @@ async function go(p='gallery',n){
  const liveNames=pending.map(j=>j.name)
  const first=pending.find(j=>j.running)||pending.find(j=>j.rows.some(r=>r.result))||pending[0]
  names.unshift(...liveNames)
- project=[n,p==='gallery'?first?.name:null,project,localStorage[b],...names].find(v=>names.includes(v));localStorage[b]=project
+ project=[n,p==='gallery'?localStorage['review/'+b]:null,p==='gallery'?first?.name:null,project,localStorage[b],...names].find(v=>names.includes(v));localStorage[b]=project
  $('title').textContent=titles[p]
  $('top').textContent=names.length+'개 촬영　·　'+Object.values(state.projects).reduce((a,z)=>a+z,0)+'컷　·　학습 기준 '+state.cases.filter(x=>x.source==='기준'||x.approved).length+'세트'
  decorateHeader()
@@ -70,8 +70,8 @@ async function go(p='gallery',n){
  all('[data-name]').forEach(el=>el.onclick=()=>go('gallery',el.dataset.name))
  all('nav button[data-go]').forEach(el=>el.classList.toggle('active',el.dataset.go===(main?'studio':p)))
  if(p==='gallery'&&!project){body.innerHTML='<h1>사진 검수</h1><section class="panel">아직 검수할 작업이 없습니다. 보정을 시작하면 첫 시안부터 여기에 표시됩니다.<p><button id="beginReview" class="primary">새 작업</button></p></section>';$('beginReview').onclick=()=>go('new');return}
- if(p==='gallery'&&liveNames.includes(project)){liveGallery(pending.find(j=>j.name===project),seq);return}
- if(p==='gallery'){let data=await api('cuts');if(seq!==epoch)return;rows=data;gallery()}
+ if(p==='gallery'&&liveNames.includes(project)){await liveGallery(pending.find(j=>j.name===project),seq);return}
+ if(p==='gallery'){let data=await api('cuts');if(seq!==epoch)return;rows=data;await gallery()}
  else ({studio,archive,library,settings,new:setup,queue,guide})[p]()
  if(previousPage!==p&&['settings','library'].includes(p)){document.querySelector('main').scrollTop=0;body.scrollTop=0;window.scrollTo(0,0)}
 }
@@ -82,59 +82,11 @@ function grid(list,render,open){
 function card(src,title,desc,tag,cl='',badge=''){
  return '<div class="pic"><img loading="lazy" src="'+h(src)+'" alt="'+h(title)+'">'+(tag?'<span class="'+cl+'">'+h(tag)+'</span>':'')+'</div><div class="row"><b>'+h(title)+'</b><small>'+h(badge)+'</small></div><small>'+h(desc)+'</small>'
 }
-function liveGallery(j,seq){
- rows=[]
- body.innerHTML='<div class="row"><div><div class="over">LIVE　 /　 '+h(j.name)+'</div><h1>사진 검수　<span id="liveCount" class="muted"></span></h1></div><div class="buttons"><button id="toQueue">작업 현황</button><button id="browseLive" class="primary">시안 비교　↗</button></div></div><progress id="liveProgress"></progress><div class="tools"><span id="liveStage"></span><span class="grow"></span><select id="reviewFilter" aria-label="시안 필터" style="width:auto"><option value="">모든 시안</option><option value="solo">입력과 학습만</option><option value="attention">재검 필요</option><option value="old">이전 방식</option></select><input id="filterLive" placeholder="컷 번호, 메모 검색"></div><p>'+(j.paired?'1 입력본　·　2 기존 완료본　·　3 새 시안':'1 원본　·　2 이보토 입력　·　3 새 시안')+'　 /　스페이스로 전환</p><div class="grid" id="grid"></div>'
- $('toQueue').onclick=()=>go('queue')
- let folderButton=false
- let selectedRows=[],previous=''
- function draw(){
-   const needle=$('filterLive').value.toLowerCase().trim()
-   const mode=$('reviewFilter').value
-   selectedRows=j.rows.filter(r=>r.result&&(!mode||(mode==='solo'?r.result.inputOnly:mode==='old'?!r.result.inputOnly:reviewNeeded(r)))&&[r.stem,r.result.memo,...r.result.alerts].join(' ').toLowerCase().includes(needle))
-   $('browseLive').disabled=!selectedRows.length
-   grid(selectedRows,r=>card('/live/'+enc(j.name)+'/비교/thumb/'+r.n+'_m.jpg?v='+enc(j.id),r.stem,r.result.memo,reviewNeeded(r)?'재검 필요':r.result.verdict==='승인'?'AI 통과':'시안',reviewNeeded(r)?'warm':'accent',r.sample?'대표 컷':''),r=>openLive(j,r))
-   if(!j.rows.some(r=>r.result))$('grid').innerHTML='<p>'+(j.running?'첫 시안을 준비하고 있습니다.':'아직 저장된 시안이 없습니다.')+' 완료되는 컷부터 자동으로 표시됩니다.</p>'
- }
- $('filterLive').oninput=draw;$('reviewFilter').onchange=draw
- $('browseLive').onclick=()=>{if(selectedRows.length)openLive(j,selectedRows[0])}
- function paint(){
-  const ready=j.rows.filter(r=>r.result)
-  if(ready.length&&!folderButton){folderButton=true;folderLinks($('toQueue').parentElement,j.name,false)}
-  $('liveCount').textContent=ready.length+' / '+j.rows.length+'컷'
-  $('liveProgress').max=j.rows.length;$('liveProgress').value=ready.length
-  $('liveStage').textContent=(j.running?'●　':'')+j.state+(j.running&&j.current?'　·　'+j.current:'')
-  const badge=all('[data-name]').find(el=>el.dataset.name===j.name)?.querySelector('b')
-  if(badge)badge.textContent='시안 '+ready.length
-  const key=ready.length+'-'+j.running
-  if(previous!==key){previous=key;draw()}
- }
- async function update(){
-  try{
-   const next=await api('review-job',{project:j.name})
-   if(seq!==epoch)return
-   if(next.done||next.removing||next.id!==j.id)return go('gallery',j.name)
-   j=next;paint()
-  }catch(e){if(seq===epoch)$('liveStage').textContent=e.message}
-  if(seq===epoch&&j.running)refresh=setTimeout(update,2200)
- }
- paint();if(j.running)refresh=setTimeout(update,2000)
-}
-function gallery(){
- const done=rows.filter(z=>z.status==='done'&&z.passed).length
- body.innerHTML='<div class="row"><div><div class="over">REVIEW　 /　 '+h(project)+'</div><h1>'+h(brandLabel())+'　<span class="muted">'+rows.length+'컷</span></h1></div><div class="buttons"><small>3차 승인　'+done+' / '+rows.length+'　</small><button id="deliver">납품 ZIP</button><button id="resume" class="primary">이어서 검수　↗</button></div></div><div class="tools">'+['전체','미완료','검수 중','완료','펜 · 메모','3차 미승인'].map((s,i)=>'<button class="'+(i?'':'active')+'" data-filter="'+i+'">'+s+'</button>').join('')+'<span class="grow"></span><select id="folder"><option value="">모든 폴더</option>'+[...new Set(rows.map(z=>z.g))].map(g=>'<option value="'+h(g)+'">'+h(g)+' 폴더</option>').join('')+'</select><input id="find" placeholder="컷 번호, 메모 검색"></div><div class="grid" id="grid"></div>'
- folderLinks($('deliver').parentElement,project,true)
- $('deliver').onclick=async()=>{if(confirm('모든 컷의 3차 승인과 JPG를 확인하고 같은 날짜의 납품 ZIP을 갱신할까요?'))toast(await api('delivery'))};let filter=0,results=[]
- function draw(){
- results=rows.filter(r=>(!$('folder').value||r.g===$('folder').value)&&[true,!r.status,r.status==='open',r.status==='done',r.ink||r.memo,!r.passed||r.status!=='done'][filter]&&[r.num,r.title,r.note,r.memo,r.product].join(' ').toLowerCase().includes($('find').value.toLowerCase()))
- grid(results,r=>card('/'+enc(project)+'/HTML/자료/'+(r.k[0]==='B'?'비교/14W1983BK/6/img%20'+r.num+'.jpg':'thumb/'+r.k+'.jpg')+'?v='+r.v,r.num,r.memo||r.title||r.note,[(r.status==='done'?(r.passed?'3차 승인':'완료'):r.status?'검수 중':''),r.ink?'펜':''].filter(Boolean).join(' · '),r.status==='done'?'accent':'warm',r.g+' 폴더'),view)
- }
- all('[data-filter]').forEach(el=>el.onclick=()=>{filter=+el.dataset.filter;all('[data-filter]').forEach(i=>i.classList.toggle('active',el===i));draw()})
- $('find').oninput=draw;$('folder').onchange=draw;$('resume').onclick=()=>{if(results.length)view(results.find(x=>x.status==='open')||results.find(x=>!x.status)||results[0])};draw()
-}
+function liveGallery(j,seq){return photoDesk(j,seq)}
+function gallery(){return photoDesk(null,epoch)}
 const frame=$('frame')
 function view(r){
- selected=r;$('viewer').hidden=false;frame.src='/'+enc(project)+'/HTML/'+r.url;frame.onload=()=>frame.focus()
+ selected=r;$('viewer').hidden=false;frame.src='/'+enc(project)+'/HTML/'+r.url;frame.onload=()=>{frame.focus();reviewTools(frame)}
  $('current').textContent=project+'　·　'+r.num
 }
 setInterval(()=>{
@@ -191,7 +143,7 @@ function settings(){
  all('[data-profile]').forEach(el=>el.onclick=()=>pickBrand(el.dataset.profile,'settings'))
  $('hot').onclick=()=>api('hot');$('config').onsubmit=async e=>{e.preventDefault();const f=e.target;await api('config',{settings:{preset:f.preset.value,guide:f.guide.value,arm:f.arm.checked,trap:!!f.trap?.checked,waist:!!f.waist?.checked,auto:f.auto.checked,raw:f.raw.checked,detail:f.detail.checked}});toast(brandLabel()+' 설정을 저장했습니다.');go('settings')}
 }
-function reviewNeeded(r){if(r.result.postReview)return true;return r.result.verdict?r.result.verdict!=='승인':!!r.result.alerts.length}
+function reviewNeeded(r){if(r.result.postReview)return true;return r.result.verdict?r.result.verdict!=='승인':r.result.alerts?.some(s=>/재검|확인 필요|보류|손상|오류|실패|재작업/.test(s))}
 const openedLogs=new Set(),asked=new Set(),answersDraft=new Map()
 function folderLinks(bar,name,done){
  for(const [kind,label] of done?[['jpg','JPG 폴더'],['psd','PSD 폴더']]:[['draft','시안 JPG'],['draft-psd','시안 PSD']]){
@@ -230,7 +182,7 @@ function queue(){
    start.onclick=()=>go('gallery',j.name)
  }else if(ready.length){
    const browse=document.createElement('button');browse.className='liveReview'
-   browse.textContent='실시간 검수  ·  '+ready.length+'컷';browse.onclick=()=>openLive(j,ready[0]);bar.append(browse)
+   browse.textContent='실시간 검수  ·  '+ready.length+'컷';browse.onclick=()=>go('gallery',j.name);bar.append(browse)
  }
  if(j.done||ready.length)folderLinks(bar,j.name,j.done)
  if(j.state==='답변 대기'&&!j.running){
@@ -247,7 +199,7 @@ function queue(){
  if(j.removing)bar.querySelectorAll('button').forEach(el=>el.disabled=true)
  if(!j.done)ready.forEach(r=>{
    const el=document.createElement('button');el.textContent=r.stem+(reviewNeeded(r)?' ●':'')
-   el.title=[r.result.memo,...r.result.alerts].join(' · ');el.onclick=()=>openLive(j,r);box.lastChild.append(el)
+   el.title=[r.result.memo,...r.result.alerts].join(' · ');el.onclick=async()=>{await go('gallery',j.name);reviewOpen(j.name,r.k)};box.lastChild.append(el)
  })
  if(ready.length){
    const log=document.createElement('details');log.className='reviewLog';log.open=openedLogs.has(j.name)

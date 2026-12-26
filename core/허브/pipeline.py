@@ -27,7 +27,7 @@ def get(name):
     a=read(path(name)/'작업.json');need(a and a['name']==name);return a
 def snapshot(j):
     name=j['name']
-    return dict(j,id=identity(j),running=name in active,removing=(path(name)/'삭제요청').exists(),done=name in srv.projects,rows=[{**{k:r[k]for k in ('n','k','stem','sample','src')},**({'result':dict({k:r['result'].get(k) for k in ('alerts','memo','tag','postReview')},inputOnly=r['result'].get('qa',{}).get('policy') in ('input-only-1','input-only-2'),verdict=(r['result'].get('qa',{}).get('reviews') or [{}])[-1].get('verdict'))} if 'result'in r else {})}for r in j['rows']])
+    return dict(j,id=identity(j),running=name in active,removing=(path(name)/'삭제요청').exists(),done=name in srv.projects,rows=[{**{k:r[k]for k in ('n','k','stem','sample','src','g','group')},**({'result':dict({k:r['result'].get(k) for k in ('alerts','memo','tag','postReview')},inputOnly=r['result'].get('qa',{}).get('policy') in ('input-only-1','input-only-2'),verdict=(r['result'].get('qa',{}).get('reviews') or [{}])[-1].get('verdict'))} if 'result'in r else {})}for r in j['rows']])
 def identity(a):
     return a.get('id') or hashlib.sha256(dump([a['name'],a['rows'][0]['signature']]).encode()).hexdigest()
 def jobs(b):
@@ -181,6 +181,7 @@ def publish(a):
             if spots:pos=spots[0][1:]
             if cfg['alerts']:questions[n]=dict(id='q'+k,title=title,note=memo,pos=pos,options=['추가 수정','현재 유지','판단 보류'])
             rows.append(dict(k=k,n=n,g=row['g'],num=row['stem'],product=row['group'],v=int(time.time()*1000),version=3,w=w,h=h,title=title,note=memo,size=f'{w} × {h}',mk='fashion_'+row['g']+'_'+row['stem'],url='자료/비교/index.html?cut='+n+'&full=1',hub=True))
+        for entry in rows:entry['initialVersion']=entry['v']
         template(a,out,rows,meta,areas,questions)
         import csv
         with (out/'검수요약.csv').open('w',encoding='utf-8-sig',newline='') as fp:
@@ -191,7 +192,8 @@ def publish(a):
                 log.writerow([r['k'],plain(r['num']),r['title'],plain(r['note']),' / '.join(i['id'] for i in cfg['refs'])])
 
         (out/'직전본/PSD').mkdir(parents=True)
-        with mutex('진행검수'),mutex('목록'):
+        import revisions
+        with revisions.lock,mutex('진행검수'),mutex('목록'):
             if (folder/'삭제요청').exists():raise ValueError('삭제 요청')
             pen=folder/'진행검수/펜기록.json'
             if pen.exists():clone(pen,out/'펜기록.json')
@@ -330,6 +332,8 @@ def recover():
 def trash(name,token):
     """Move only hub-managed jobs. Never remove inputs, reference data or unrelated folders."""
     with lock:
+        import revisions
+        need(not any(project==name for project,key in list(revisions.busy)),'검수 시안 생성 후 삭제할 수 있습니다.')
         folder=path(name);a=get(name)
         need(token==identity(a),'작업이 변경되었습니다. 목록을 새로 고쳐 주세요.')
         if name in active:
@@ -344,7 +348,7 @@ def trash(name,token):
                 day=safe(ROOT,name)
                 need(a['state'] in ('검수 대기','완료','발행') and all(r.get('hub') for r in js(day/'HTML/자료/data.js')),'직접 가져온 프로젝트는 보호됩니다.')
                 pairs.append((day,target/name))
-            for f in (safe(WORK,b+'/검수/'+name+'.json'),safe(CFG,'검수상태/'+name+'.json'),safe(WORK,b+'/상세작업/'+name)):
+            for f in (safe(WORK,b+'/검수제안/'+name),safe(WORK,b+'/검수/'+name+'.json'),safe(CFG,'검수상태/'+name+'.json'),safe(WORK,b+'/상세작업/'+name)):
                 if f.exists():pairs.append((f,target/f.relative_to(ROOT)))
             pairs.append((folder,target/'작업'))
             moved=[]

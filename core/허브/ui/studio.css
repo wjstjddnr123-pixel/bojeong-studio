@@ -226,3 +226,18 @@ dialog:has(.brandbox){width:min(840px,94vw);max-width:840px}
 #lessonEditor .lessonInline select{max-width:190px}
 #reviewFilter{min-width:130px}
 #modal:has(#lessonEditor)>.row{position:sticky;top:-24px;background:var(--card);z-index:2;padding-block:8px}
+
+/* Conversation learning and settings */
+.chatLesson{margin:16px 0 4px;padding:15px 17px;border:1px solid #615044;border-radius:14px;background:#252322}
+.chatLesson>div:first-child{display:flex;align-items:center;justify-content:space-between;color:#ffbf99;margin-bottom:10px}
+.chatLesson textarea{width:100%;min-height:75px;font:14px/1.6 system-ui;resize:vertical;padding:10px 12px;background:#191919}
+.chatActions,article .chatActions{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:0;background:none;border:none;position:static}
+.chatActions button{padding:7px 11px;font-size:12px}
+.chatLesson .chatActions{justify-content:flex-end}
+.chatImport [data-save]{display:none}
+.chatImport .lessonFooter{flex-wrap:wrap}
+#composer .bar{flex-wrap:wrap}
+#composer #teachFiles{color:#efb491}
+#composer #chatBrand{max-width:165px}
+#thread article section{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:1110px){#composer .bar button{padding:7px}#recipient{display:none}#notice{max-width:250px}}

@@ -66,6 +66,12 @@ def api(q,sid):
     if op in ('account','sign-in','message','cancel','upload-job'):
         return assistant_ui.route(q,sid)
     if n:need(brand(n)==b)
+    if op.startswith('recheck-'):
+        import revisions
+        return revisions.route(q)
+    if op in ('chat-plan','chat-config','chat-learn'):
+        import control
+        return control.route(q,b,sid)
     if op.startswith('lesson-'):
         import lessons
         return lessons.route(q,b,sid)
@@ -74,6 +80,8 @@ def api(q,sid):
         return pairing.intake(q)
     if op=='startup':
         return next((x for x in brands if any(j['name'] in active or j['state']=='답변 대기' for j in jobs(x))),None)
+    if op=='review-projects':
+        return {x:list(dict.fromkeys([j['name'] for j in jobs(x) if not (path(j['name'])/'삭제요청').exists() and (j['state']!='보관' or any(r.get('result') for r in j['rows']))]+[n for n in srv.projects if brand(n)==x])) for x in list(brands)}
     if op=='review-job':return snapshot(get(n))
     if op=='live':return live.status(n,q.get('count'))
     if op=='trash':return trash(n,q.get('id'))
@@ -222,6 +230,9 @@ class Hub(srv.Review):
                         fresh=(H/'template/비교/index.html').read_text()
                         page=page[:page.index('function draw(){')]+fresh[fresh.index('let pixelLock='):fresh.index('const askRows=')]+page[page.index('const askRows='):]
                         return self.send(page.replace('>고해상도</button>','>원본 해상도</button>').encode(),'text/html; charset=utf-8')
+            if p=='/proposed':
+                import revisions
+                return self.send(revisions.image(args['project'],args['k'],args['version']),'image/jpeg')
             if p=='/version':
                 c=Cut(args['project'],args['k']);side=args['side'];need(side in ('a','m','p'))
                 return self.send(c.image(side),'image/jpeg')
