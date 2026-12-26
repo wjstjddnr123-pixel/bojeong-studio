@@ -15,16 +15,11 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.2.0</string>
+	<string>1.2.1</string>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>4</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>선택한 계정의 공식 로그인 창을 터미널에서 열고, 요청한 보정을 Photoshop에서 처리합니다.</string>
 	<key>NSHighResolutionCapable</key>

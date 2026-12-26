@@ -223,7 +223,7 @@ ink = (() => {
         if(!pending.size)status(useVenusPenServer?'프로젝트 자동 저장':'브라우저 자동 저장');
       }
     } catch {
-      online=false;status('브라우저에 저장 · 서버 확인 필요',true);
+      online=false;status('브라우저에 저장 · 작업실 확인 필요',true);
     } finally {
       loading=false;const first=!ready;ready=true;refresh();if(first)penFiles.restore();
       if(pending.size)flush();
@@ -249,7 +249,7 @@ ink = (() => {
       status(useVenusPenServer?'프로젝트에 저장됨':'브라우저에 저장');online=true;
     }catch{
       online=false;
-      status(remember()?'브라우저에 저장 · 서버 재시도 중':'저장 실패',true);
+      status(remember()?'브라우저에 저장 · 저장 재시도 중':'저장 실패',true);
     }finally{saving=false;remember()}
   }
   function change(entries){

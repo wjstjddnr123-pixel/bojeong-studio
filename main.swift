@@ -14,12 +14,110 @@ func alert(_ text:String,_ info:String="",_ cancel:Bool=false)->Bool {
  if cancel {a.addButton(withTitle:"취소")}
  return a.runModal() == .alertFirstButtonReturn
 }
+// WebKit resources and JSON messages use the child process's anonymous pipes.
+final class Workspace:NSObject,WKURLSchemeHandler,WKScriptMessageHandlerWithReply {
+ let input=Pipe(),output=Pipe()
+ private let writer=DispatchQueue(label:"studio.input")
+ private var serial=0
+ typealias Reply=(Int,String,Data)->Void
+ private var replies=[Int:Reply]()
+ private var resources=[ObjectIdentifier:Int]()
+ static func trusted(_ url:URL?)->Bool{
+  guard let u=url else{return false}
+  return u.scheme=="bojeong" && u.host=="workspace" && u.port==nil && u.user==nil && u.password==nil
+ }
+ func configure(_ config:WKWebViewConfiguration) {
+  config.setURLSchemeHandler(self,forURLScheme:"bojeong")
+  config.userContentController.addScriptMessageHandler(self,contentWorld:.page,name:"workspace")
+  let script="""
+  (() => {
+    if(location.protocol!=='bojeong:' || location.hostname!=='workspace')return
+    const raw=window.fetch.bind(window)
+    window.fetch=async(url,opts={})=>{
+      const target=new URL(url,location.href)
+      if(target.protocol!=='bojeong:'||target.host!=='workspace')throw Error('앱 외부 요청을 열 수 없습니다.')
+      if(!['/api','/review-status','/records','/venus2/pen','/psd/open','/review-ready'].includes(target.pathname)&&!target.pathname.startsWith('/liq/'))return raw(url,opts)
+      const q={path:target.pathname+target.search,method:opts.method||'GET',body:opts.body||''}
+      const r=await window.webkit.messageHandlers.workspace.postMessage(q)
+      return new Response(r.text,{status:r.status,headers:{'Content-Type':'application/json'}})
+    }
+  })()
+  """
+  config.userContentController.addUserScript(WKUserScript(source:script,injectionTime:.atDocumentStart,forMainFrameOnly:false))
+ }
+ func start(_ proc:Process) throws {
+  proc.standardInput=input;proc.standardOutput=output
+  try proc.run()
+  DispatchQueue.global(qos:.userInitiated).async {
+   var buffer=Data()
+   while true {
+    let chunk=self.output.fileHandleForReading.availableData
+    if chunk.isEmpty{break}
+    buffer.append(chunk)
+    while let eol=buffer.firstIndex(of:10){
+     guard let a=try? JSONSerialization.jsonObject(with:buffer[..<eol]) as? [Any],a.count==4,
+           let id=a[0] as? Int,let status=a[1] as? Int,let mime=a[2] as? String,let n=a[3] as? Int,n>=0,n<1024*1024*1024 else{return}
+     let end=eol+1+n
+     if end>buffer.endIndex{break}
+     let bytes=buffer.subdata(in:eol+1..<end)
+     buffer.removeSubrange(buffer.startIndex..<end)
+     DispatchQueue.main.async{self.replies.removeValue(forKey:id)?(status,mime,bytes)}
+    }
+   }
+  }
+ }
+ @discardableResult func request(_ method:String,_ path:String,_ body:String="",reply:@escaping Reply)->Int{
+  serial+=1;let id=serial
+  replies[id]=reply
+  writer.async {
+   do{
+    let data=Data(body.utf8)
+    guard data.count<=280*1024*1024 else{throw CocoaError(.fileReadTooLarge)}
+    var header=try JSONSerialization.data(withJSONObject:["id":id,"path":path,"method":method,"size":data.count])
+    header.append(10)
+    try self.input.fileHandleForWriting.write(contentsOf:header)
+    if !data.isEmpty{try self.input.fileHandleForWriting.write(contentsOf:data)}
+   }catch{
+    DispatchQueue.main.async{self.replies.removeValue(forKey:id)?(500,"application/json",Data("{\"error\":\"작업실 요청을 전송하지 못했습니다.\"}".utf8))}
+   }
+  }
+  return id
+ }
+ func userContentController(_ controller:WKUserContentController,didReceive m:WKScriptMessage,replyHandler:@escaping(Any?,String?)->Void){
+  guard Workspace.trusted(m.frameInfo.request.url),
+    let q=m.body as? [String:String],let path=q["path"],let method=q["method"],let body=q["body"],
+    let route=path.split(separator:"?").first.map(String.init),
+    ["POST","GET"].contains(method),path.utf8.count<16384,
+    ["/api","/review-status","/records","/venus2/pen","/psd/open","/review-ready","/liq/state","/liq/save","/liq/apply"].contains(route),
+    route != "/api" || (m.frameInfo.isMainFrame && m.frameInfo.request.url?.path=="/") else{replyHandler(nil,"Invalid workspace request");return}
+  request(method,path,body){code,_,data in
+    replyHandler(["status":code,"text":String(decoding:data,as:UTF8.self)],nil)
+  }
+ }
+ func webView(_ webView:WKWebView,start task:WKURLSchemeTask){
+  guard let u=task.request.url,Workspace.trusted(u),task.request.httpMethod=="GET",
+        let parts=URLComponents(url:u,resolvingAgainstBaseURL:false),u.absoluteString.utf8.count<16384 else{task.didFailWithError(URLError(.unsupportedURL));return}
+  let key=ObjectIdentifier(task)
+  let path=(parts.percentEncodedPath.isEmpty ? "/":parts.percentEncodedPath)+(parts.percentEncodedQuery.map{"?"+$0} ?? "")
+  resources[key]=request("GET",path){code,mime,data in
+    guard self.resources.removeValue(forKey:key) != nil else{return}
+    let headers=["Content-Type":mime,"Content-Length":"\(data.count)","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'self' bojeong:; script-src 'self' bojeong: 'unsafe-inline'; img-src 'self' bojeong: blob: data:; style-src 'self' bojeong: 'unsafe-inline'; object-src 'none'; base-uri 'none'"]
+    guard let response=HTTPURLResponse(url:u,statusCode:code,httpVersion:nil,headerFields:headers) else{task.didFailWithError(URLError(.badServerResponse));return}
+    task.didReceive(response);task.didReceive(data);task.didFinish()
+  }
+ }
+ func webView(_ webView:WKWebView,stop task:WKURLSchemeTask){
+  if let id=resources.removeValue(forKey:ObjectIdentifier(task)){replies.removeValue(forKey:id)}
+ }
+}
+
+
 final class Studio:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDelegate,WKScriptMessageHandler {
  var win:NSWindow!
  var web:WKWebView!
  var proc=Process()
- let pipe=Pipe()
- var code="",port=0,closing=false
+ let workspace=Workspace()
+ var closing=false
  var children=[NSWindow]()
  var env=ProcessInfo.processInfo.environment
  func applicationDidFinishLaunching(_ note:Notification){
@@ -30,7 +128,7 @@ final class Studio:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDeleg
    for (t,a,k) in items {let e=m.addItem(withTitle:t,action:a,keyEquivalent:k);if label=="보정스튜디오"{e.target=self}}
    return m
   }
-  _=sub("보정스튜디오",[("작업실 폴더 열기",#selector(showRoot),"o"),("접속 코드 보기",#selector(connection),"k"),("GitHub 저장소 설정…",#selector(repo),","),("업데이트 확인…",#selector(update),""),("보정스튜디오 종료",#selector(quit),"q")])
+  _=sub("보정스튜디오",[("작업실 폴더 열기",#selector(showRoot),"o"),("GitHub 저장소 설정…",#selector(repo),","),("업데이트 확인…",#selector(update),""),("보정스튜디오 종료",#selector(quit),"q")])
   _=sub("편집",[("실행 취소",Selector(("undo:")),"z"),("다시 실행",Selector(("redo:")),"Z"),("오려두기",Selector(("cut:")),"x"),("복사",Selector(("copy:")),"c"),("붙여넣기",Selector(("paste:")),"v"),("전체 선택",Selector(("selectAll:")),"a")])
   _=sub("윈도우",[("최소화",#selector(NSWindow.performMiniaturize(_:)),"m"),("닫기",#selector(NSWindow.performClose(_:)),"w")])
   NSApp.mainMenu=menu
@@ -38,6 +136,7 @@ final class Studio:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDeleg
   win.title="보정스튜디오";win.isReleasedWhenClosed=false;win.minSize=NSSize(width:940,height:680)
   defaults.register(defaults:["repo":"wjstjddnr123-pixel/bojeong-studio"])
   let config=WKWebViewConfiguration()
+  workspace.configure(config)
   config.userContentController.add(self,name:"studio")
   web=WKWebView(frame:win.contentView!.bounds,configuration:config);web.uiDelegate=self;web.navigationDelegate=self
   web.underPageBackgroundColor = .windowBackgroundColor
@@ -56,37 +155,31 @@ final class Studio:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDeleg
    env["PYTHONNOUSERSITE"]="1";env["LANG"]="en_US.UTF-8"
    proc.environment=env;proc.currentDirectoryURL=root
    proc.executableURL=bin.appendingPathComponent("python3.12")
-   proc.arguments=["-B",res.appendingPathComponent("core/허브/server.py").path]+(test ? ["--test"]:[])
-   proc.standardOutput=pipe
+   proc.arguments=["-B",res.appendingPathComponent("core/허브/desktop.py").path]
    let log=tmp.appendingPathComponent("최근실행.log")
    fm.createFile(atPath:log.path,contents:nil);proc.standardError=try FileHandle(forWritingTo:log)
    proc.terminationHandler={_ in DispatchQueue.main.async{
-    if !self.closing {if !test {_=alert("작업실 서버가 종료됐습니다.","18790 포트 사용 여부와 최근실행.log를 확인하세요.")};NSApp.terminate(nil)}
+    if !self.closing {if !test {_=alert("작업실을 열 수 없습니다.","작업실의 최근실행.log를 확인하세요.")};NSApp.terminate(nil)}
    }}
-   try proc.run()
-   DispatchQueue.global().async {
-    let reply=String(decoding:self.pipe.fileHandleForReading.availableData,as:UTF8.self).split(whereSeparator:{$0.isWhitespace})
-    DispatchQueue.main.async {
-     guard reply.count>=2,let p=Int(reply[0]) else{return}
-     self.port=p;self.code=String(reply[1]);self.web.load(URLRequest(url:URL(string:"http://127.0.0.1:\(p)/#\(self.code)")!))
-    }
-   }
+   try workspace.start(proc)
+   web.load(URLRequest(url:URL(string:"bojeong://workspace/")!))
    if test {DispatchQueue.main.asyncAfter(deadline:.now()+20){NSApp.terminate(nil)}}
   }catch{_=alert("작업실 열기 실패",error.localizedDescription);NSApp.terminate(nil)}
  }
  var checking=false
  func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
-  let origin=message.frameInfo.securityOrigin
-  guard message.webView === web, message.frameInfo.isMainFrame, origin.host=="127.0.0.1",origin.port==port,origin.protocol=="http",let action=message.body as? String else{return}
+  guard message.webView === web, message.frameInfo.isMainFrame, Workspace.trusted(message.frameInfo.request.url),message.frameInfo.request.url?.path=="/",let action=message.body as? String else{return}
   switch action {
    case "update":update()
-   case "code":connection()
+   case "releases":
+    if let repo=defaults.string(forKey:"repo"),repo.range(of:"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_][A-Za-z0-9._-]*$",options:.regularExpression) != nil,
+       let url=URL(string:"https://github.com/"+repo+"/releases"){NSWorkspace.shared.open(url)}
+    else{self.repo()}
    case "repo":repo()
    case "show":showRoot()
    default:break
   }
  }
- @objc func connection(){_=alert("개인 서버 접속 코드", "http://127.0.0.1:\(port)/\n\(code)\n다른 Mac에서는 SSH 터널로 이 포트를 연결하세요.")}
  @objc func showRoot(){NSWorkspace.shared.open(root)}
  @objc func quit(){NSApp.terminate(nil)}
  @objc func repo(){
@@ -116,7 +209,7 @@ final class Studio:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDeleg
     let data=try Data(contentsOf:zip,options:.mappedIfSafe)
     let sig=try Data(contentsOf:zip.appendingPathExtension("sig"))
     guard key.isValidSignature(sig,for:Data(SHA256.hash(data:data))) else{_=alert("서명이 일치하지 않습니다. 설치하지 마세요.");return}
-    _=alert("배포 서명 확인 완료","현재 버전 1.2.0  ·  다운로드 "+msg+"\n작업 종료 후 압축을 풀고 보정스튜디오.app만 교체하세요.")
+    _=alert("배포 서명 확인 완료","현재 버전 1.2.1  ·  다운로드 "+msg+"\n작업 종료 후 압축을 풀고 보정스튜디오.app만 교체하세요.")
     NSWorkspace.shared.activateFileViewerSelecting([zip])
    }catch{_=alert("다운로드 파일을 확인할 수 없습니다.")}
   }}
@@ -124,12 +217,12 @@ final class Studio:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDeleg
  }
  func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{return true}
  func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply{
-  if !test && proc.isRunning && !alert("작업실 서버도 함께 종료됩니다.","처리 중인 보정과 다른 Mac의 검수가 끝났는지 확인하세요.",true){win.makeKeyAndOrderFront(nil);return .terminateCancel}
+  if !test && proc.isRunning && !alert("보정스튜디오를 종료할까요?","진행 중인 보정과 검수가 끝났는지 확인하세요.",true){win.makeKeyAndOrderFront(nil);return .terminateCancel}
   closing=true;if proc.isRunning{proc.terminate()};return .terminateNow
  }
  func webView(_ w:WKWebView,decidePolicyFor a:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
   guard let u=a.request.url else{decisionHandler(.cancel);return}
-  decisionHandler(u.absoluteString=="about:blank" || (u.scheme=="http" && u.host=="127.0.0.1" && u.port==port) ? .allow:.cancel)
+  decisionHandler(u.absoluteString=="about:blank" || Workspace.trusted(u) ? .allow:.cancel)
  }
  func webView(_ w:WKWebView,createWebViewWith cfg:WKWebViewConfiguration,for a:WKNavigationAction,windowFeatures:WKWindowFeatures)->WKWebView?{
   let v=WKWebView(frame:.zero,configuration:cfg);v.navigationDelegate=self;v.uiDelegate=self

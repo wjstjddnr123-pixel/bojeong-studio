@@ -91,7 +91,7 @@ def api(q,sid):
         return louie.gap(key,c.jpg)
     if op=='config':return profile(b,q['settings'])
     if op=='pick':
-        proc=subprocess.run(['osascript','-e','POSIX path of (choose folder with prompt "서버에서 입력 폴더를 선택하세요")'],text=True,capture_output=True)
+        proc=subprocess.run(['osascript','-e','POSIX path of (choose folder with prompt "이 Mac에서 입력 폴더를 선택하세요")'],text=True,capture_output=True)
         return proc.stdout.strip()
     if op=='import-local':
         proc=subprocess.run(['osascript','-e','POSIX path of (choose file with prompt "서버의 학습 ZIP 선택" of type {"zip"})'],text=True,capture_output=True)
@@ -206,7 +206,7 @@ class Hub(srv.Review):
         except (BrokenPipeError,ConnectionResetError):pass
         except Exception:self.send_error(404)
     def do_POST(self):
-        if not self.valid() or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get_content_type()!='application/json':return self.send_error(403)
+        if not self.valid() or not self.valid_origin() or self.headers.get_content_type()!='application/json':return self.send_error(403)
         try:
             sid=self.session()
             if self.path=='/api':
@@ -225,15 +225,18 @@ class Hub(srv.Review):
         except (ConnectionResetError,BrokenPipeError):pass
         except Exception as e:
             self.send(dict(error=str(e)[:300] or '저장하지 못했습니다.'),status=400)
-def boot(port=18790):
+def prepare():
     WORK.mkdir(exist_ok=True,parents=True)
     (CFG/'지원').mkdir(exist_ok=True)
     (CFG/'지원/SHA256SUMS').touch(exist_ok=True)
     index();train()
+def boot(port=0):
+    prepare()
     return srv.ThreadingHTTPServer(('127.0.0.1',port),Hub)
 if __name__=='__main__':
     import signal,threading
-    http=boot(0 if '--test' in sys.argv else 18790)
+    if '--test' not in sys.argv:raise SystemExit('Open the Mac app')
+    http=boot()
     print(str(http.server_port)+' '+KEY,flush=True)
     def shutdown(*_):
         threading.Thread(target=http.shutdown,daemon=True).start()

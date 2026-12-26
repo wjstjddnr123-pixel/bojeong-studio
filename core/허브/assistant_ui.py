@@ -81,7 +81,7 @@ def sign_in(which):
     cmd='unset OPENAI_API_KEY ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN CLAUDECODE; '+shlex.quote(exe)+(' login' if which=='codex' else ' auth login')
     script='tell application "Terminal"\nactivate\ndo script '+dump(cmd)+'\nend tell'
     r=subprocess.run(['/usr/bin/osascript','-e',script],capture_output=True,timeout=45)
-    need(r.returncode==0,'서버 Mac의 터미널 자동화 권한을 확인해 주세요.')
+    need(r.returncode==0,'이 Mac의 터미널 자동화 권한을 확인해 주세요.')
     if which=='claude':claude_file.unlink(missing_ok=True)
     cache.pop(which,None);limits.pop(which,None);return True
 def unpack(files,wd,job=False):

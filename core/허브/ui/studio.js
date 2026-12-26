@@ -61,11 +61,11 @@ function accountPanel(k){
  const a=accounts[k]||{state:'loading',bars:[]}
  const on=a.state==='connected'
  pop(labels[k]+' 연결','<div id="accountView" data-k="'+k+'"><div class="identity">'+logo(k)+labels[k]+'　'+(on?'연결됨':a.state==='offline'?'로그인 필요':statusText[a.state])+'</div>'+
- (a.bars.length?a.bars.map(w=>'<div class="usageLine"><span>'+period(w.minutes)+'</span>'+meterBar(w)+'<b>'+w.used+'% 사용</b></div><small>'+(w.reset?new Date(w.reset*1000).toLocaleString('ko-KR')+' 초기화':'초기화 시간 미제공')+'</small>').join(''):'<p>'+(on?'현재 서비스에서 사용률을 제공하지 않습니다. '+(k==='claude'?'대화 후에도 표시되지 않으면 Claude Code에서 /usage로 확인하세요.':'잠시 후 다시 확인해 주세요.'):a.state==='missing'?'서버 Mac에 '+(k==='codex'?'Codex':'Claude Code')+' CLI를 설치한 후 다시 확인하세요.':'서버 Mac의 터미널과 브라우저에서 공식 계정 로그인을 완료하세요. 보정스튜디오에는 비밀번호를 저장하지 않습니다.')+'</p>')+'<div class="buttons"><button id="recheck">연결 확인</button>'+(a.state==='missing'?'':'<button id="signin" class="primary">'+(on?'다시 로그인':'로그인')+'</button>')+'</div></div>')
+ (a.bars.length?a.bars.map(w=>'<div class="usageLine"><span>'+period(w.minutes)+'</span>'+meterBar(w)+'<b>'+w.used+'% 사용</b></div><small>'+(w.reset?new Date(w.reset*1000).toLocaleString('ko-KR')+' 초기화':'초기화 시간 미제공')+'</small>').join(''):'<p>'+(on?'현재 서비스에서 사용률을 제공하지 않습니다. '+(k==='claude'?'대화 후에도 표시되지 않으면 Claude Code에서 /usage로 확인하세요.':'잠시 후 다시 확인해 주세요.'):a.state==='missing'?'이 Mac에 '+(k==='codex'?'Codex':'Claude Code')+' CLI를 설치한 후 다시 확인하세요.':'이 Mac의 터미널과 브라우저에서 공식 계정 로그인을 완료하세요. 보정스튜디오에는 비밀번호를 저장하지 않습니다.')+'</p>')+'<div class="buttons"><button id="recheck">연결 확인</button>'+(a.state==='missing'?'':'<button id="signin" class="primary">'+(on?'다시 로그인':'로그인')+'</button>')+'</div></div>')
  $('recheck').onclick=()=>refreshOne(k,true)
  if($('signin'))$('signin').onclick=async()=>{
- if(on&&!confirm('서버 Mac에서 '+labels[k]+' 계정 로그인을 다시 진행하시겠습니까?'))return
- await api('sign-in',{which:k,project:''});modal.close();toast('서버 Mac에서 로그인을 완료해 주세요.')
+ if(on&&!confirm('이 Mac에서 '+labels[k]+' 계정 로그인을 다시 진행하시겠습니까?'))return
+ await api('sign-in',{which:k,project:''});modal.close();toast('이 Mac에서 로그인을 완료해 주세요.')
  clearInterval(pendingLogins[k]);let i=0
  pendingLogins[k]=setInterval(()=>{if(++i>30)clearInterval(pendingLogins[k]);else refreshOne(k,true)},5000)
  }
@@ -75,7 +75,7 @@ window.addEventListener('focus',()=>{if(state)refreshAccounts()})
 function decorateHeader(){
  provider=localStorage['provider/'+b]==='claude'?'claude':'codex'
  composerOptions()
- $('top').innerHTML='<span class="local">서버 연결됨</span>'+(page==='studio'?'<button id="resetThread">'+icon('edit')+'새 대화</button>':'')
+ $('top').innerHTML='<span class="local">작업실 연결됨</span>'+(page==='studio'?'<button id="resetThread">'+icon('edit')+'새 대화</button>':'')
  desktopHeader()
  if($('resetThread'))$('resetThread').onclick=()=>{const d=current();if(d.busy)return toast('먼저 응답을 중지해 주세요.');if(d.rows.length&&!confirm('현재 대화와 첨부를 비울까요?'))return;clearFiles(d);dialogs.delete(d.key);studio()}
 }

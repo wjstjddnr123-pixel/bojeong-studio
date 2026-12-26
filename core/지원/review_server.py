@@ -27,7 +27,7 @@ status_lock=threading.Lock()
 def review_status(handler,write):
     if not handler.valid():
         return handler.send_error(403)
-    if write and (handler.headers.get('Origin')!='http://'+handler.headers.get('Host') or handler.headers.get_content_type()!='application/json'):
+    if write and (not handler.valid_origin() or handler.headers.get_content_type()!='application/json'):
         return handler.send_error(403)
     try:
         name=norm(parse_qs(urlsplit(handler.path).query)['project'][0])
@@ -67,7 +67,7 @@ import traceback
 def endpoint(h,write=False):
     uri=urlsplit(h.path)
     if uri.path not in ('/records','/venus2/pen','/liq/state','/liq/save','/liq/apply','/review-ready'):return False
-    if not h.valid() or (write and (h.headers.get('Origin')!='http://'+h.headers['Host'] or h.headers.get_content_type()!='application/json')):
+    if not h.valid() or (write and (not h.valid_origin() or h.headers.get_content_type()!='application/json')):
         h.send_error(403);return True
     try:
         status=200
@@ -102,6 +102,8 @@ def endpoint(h,write=False):
 class Review(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kwargs):
         super().__init__(*args,directory=str(root),**kwargs)
+    def valid_origin(self):
+        return self.headers.get('Origin')=='http://'+self.headers['Host']
     def valid(self):
         return self.headers.get('Host')=='127.0.0.1:'+str(self.server.server_port)
     def end_headers(self):
@@ -124,6 +126,10 @@ class Review(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        if unquote(urlsplit(self.path).path).endswith(('/portable.js','/review-flow.js')) and hasattr(self,'send'):
+            p=Path(self.translate_path(self.path)).resolve()
+            if self.valid() and any((d/'HTML').resolve() in p.parents for d in projects.values()) and p.is_file() and p.name in ('portable.js','review-flow.js'):
+                return self.send(p,'text/javascript; charset=utf-8')
         super().do_GET()
     def send_head(self):
         p=Path(self.translate_path(self.path)).resolve()
@@ -134,7 +140,7 @@ class Review(SimpleHTTPRequestHandler):
     def do_POST(self):
         if endpoint(self,True):return
         if urlsplit(self.path).path=='/review-status':return review_status(self,True)
-        if not self.valid() or self.path!='/psd/open' or self.headers.get('Origin')!='http://'+self.headers.get('Host') or self.headers.get_content_type()!='application/json':
+        if not self.valid() or self.path!='/psd/open' or not self.valid_origin() or self.headers.get_content_type()!='application/json':
             self.send_error(403)
             return
         try:

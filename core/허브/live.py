@@ -51,6 +51,7 @@ def send(h,uri):
     with mutex('진행검수'):
         if rel in ('portable.js','비교/pen.js','비교/index.html','비교/areas.js','비교/suggest.js','비교/items.js'):
             f=refresh(name)/'HTML/자료'/rel
+            if f.name=='portable.js':f=p.embedded_script(f.read_text()).encode()
             return h.send(f,('text/html' if rel.endswith('html') else 'text/javascript')+'; charset=utf-8')
         m=re.fullmatch(r'비교/(full|preview)/([0-9]{4})_([apm])\.jpg',rel);need(m)
         quality,n,side=m.groups()

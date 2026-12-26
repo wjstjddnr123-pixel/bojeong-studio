@@ -12,7 +12,7 @@ async function login(code){
  await api('login',{code});$('login').hidden=true;$('app').hidden=false;await loadBrands();go('studio');refreshAccounts();loadDesktop()
 }
 $('access').onsubmit=e=>{e.preventDefault();login(e.target.code.value.trim())}
-const token=location.hash.slice(1);history.replaceState(null,'','/');window.addEventListener('DOMContentLoaded',()=>login(token).catch(()=>{}))
+const token=location.hash.slice(1);history.replaceState(null,'','/');window.addEventListener('DOMContentLoaded',()=>login(token).catch(e=>{if(location.protocol==='bojeong:'){document.body.textContent='작업실 연결 실패 · '+e.message}else $('login').hidden=false}))
 $('brand').onchange=e=>{b=e.target.value;localStorage.brand=b;project=null;go(page)}
 all('[data-go]').forEach(el=>el.onclick=()=>go(el.dataset.go))
 const body=$('body'),modal=$('modal')
@@ -95,7 +95,7 @@ async function add(r){
 $('undo').onclick=async()=>{if(!confirm(selected.num+'번의 직전 PSD와 JPG를 복원하시겠습니까? 현재 결과가 직전본으로 이동합니다.'))return;await api('restore',{k:selected.k,v:selected.v});$('back').click();toast('복원했습니다.')}
 $('learn').onclick=()=>add(selected)
 function library(){
- body.innerHTML='<div class="row"><h1>'+h(brandLabel())+' 학습 사례</h1><div class="buttons"><button id="import">ZIP 병합</button><button id="merge-local">서버 ZIP 병합</button><input type="file" id="zip" accept=".zip" hidden><button id="export">추가 사례 내보내기</button><button id="add" class="primary">＋ 전후 사진</button></div></div><p>'+state.cases.length+'건　·　'+(state.usage/1024).toFixed(1)+' KB　·　사진 없이 수치와 판단 기록만 보관합니다. 승인된 사례와 기준만 추천에 사용합니다.</p><div class="tools"><select id="kind"><option>전체</option><option>승인 대기</option><option>승인 완료</option><option>기준</option></select><input id="search" placeholder="검색"></div><div id="grid" class="entries"></div>'
+ body.innerHTML='<div class="row"><h1>'+h(brandLabel())+' 학습 사례</h1><div class="buttons"><button id="import">ZIP 병합</button><button id="merge-local">Mac ZIP 병합</button><input type="file" id="zip" accept=".zip" hidden><button id="export">추가 사례 내보내기</button><button id="add" class="primary">＋ 전후 사진</button></div></div><p>'+state.cases.length+'건　·　'+(state.usage/1024).toFixed(1)+' KB　·　사진 없이 수치와 판단 기록만 보관합니다. 승인된 사례와 기준만 추천에 사용합니다.</p><div class="tools"><select id="kind"><option>전체</option><option>승인 대기</option><option>승인 완료</option><option>기준</option></select><input id="search" placeholder="검색"></div><div id="grid" class="entries"></div>'
  function draw(){const entries=[...state.cases].reverse().filter(c=>[true,c.approved===false,c.approved,c.source==='기준'][$('kind').selectedIndex]&&(c.title+c.note).includes($('search').value))
  $('grid').innerHTML=entries.map((c,i)=>'<button data-entry="'+i+'"><span class="'+(c.approved===false?'warm':'accent')+'">'+(c.source==='기준'?'기준':c.approved?'승인':'대기')+'</span><b>'+h(c.title)+'</b><span>'+h(c.note)+'</span><i>›</i></button>').join('')||'<p>해당하는 사례가 없습니다.</p>'
  all('[data-entry]').forEach(el=>el.onclick=()=>evidence(entries[+el.dataset.entry]))}
@@ -103,13 +103,13 @@ function library(){
  $('search').oninput=draw;$('kind').onchange=draw;draw()
  $('add').onclick=()=>add();$('export').onclick=async()=>toast(await api('export'));$('import').onclick=()=>$('zip').click()
  $('merge-local').onclick=async()=>{const r=await api('import-local');toast('신규 '+r.added+'건 · 중복 '+r.duplicates+'건');go('library')}
- $('zip').onchange=async e=>{const f=e.target.files[0];if(f.size>195*1024**2)return toast('큰 파일은 서버 ZIP 병합을 사용하세요.');const r=await api('import',{files:[await fileData(f)]});toast('신규 '+r.added+'건 · 중복 '+r.duplicates+'건');go('library')}
+ $('zip').onchange=async e=>{const f=e.target.files[0];if(f.size>195*1024**2)return toast('큰 파일은 Mac ZIP 병합을 사용하세요.');const r=await api('import',{files:[await fileData(f)]});toast('신규 '+r.added+'건 · 중복 '+r.duplicates+'건');go('library')}
 }
 
 const check=(k,v,t)=>'<label class="check"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+t+'</label>'
 function settings(){
  const a=state.settings
- body.innerHTML='<h1>'+h(brandLabel())+' 설정</h1><p>새 작업의 기본값입니다. 이미 시작한 촬영에는 해당 촬영을 만들 때 저장한 설정이 적용됩니다.</p><form id="config" class="panel"><div class="cols"><div><h2>이보토 연결</h2><label>프리셋 이름<input name="preset" value="'+h(a.preset)+'" placeholder="이보토에서 등록한 이름"></label><p>서버의 이보토에서 해당 프리셋으로 자동 입출력을 한 번 설정하세요. 입력·출력 폴더를 각각 연결하고 이름을 유지한 정방향 RGB JPG로 내보냅니다.</p><code>'+h(a.hot)+'</code><br><button type="button" id="hot">서버 폴더 열기</button></div><div><h2>기본 동작</h2>'+check('raw',a.raw,'촬영본부터 시작')+check('auto',a.auto,'완전 자동 진행')+check('arm',a.arm,'팔 윤곽 보정 허용')+(check('trap',a.trap,'어깨 끝을 고정하고 승모근 곡선 시안 만들기')+check('waist',a.waist,'가림 없는 허리 윤곽 보정 허용'))+check('detail',a.detail,'국소 잡티와 접힘 명암 조절 허용')+'<label>브랜드 지침<textarea name="guide" rows="4" maxlength="1600">'+h(a.guide)+'</textarea></label><small>지침은 선택한 AI의 분석과 대화 지시문에 포함됩니다.</small></div></div><hr><button class="primary">'+h(brandLabel())+' 설정 저장</button></form><div class="panel"><h2>서버 프로그램</h2><div class="buttons">'+Object.entries(state.tools).map(([k,v])=>'<span class="'+(v?'accent':'warm')+'">'+k+' '+(v?'✓':'미확인')+'</span>').join('　')+'</div><p>설치 경로 확인 결과입니다. 로그인과 사용 권한은 각 프로그램에서 확인합니다.</p></div>'
+ body.innerHTML='<h1>'+h(brandLabel())+' 설정</h1><p>새 작업의 기본값입니다. 이미 시작한 촬영에는 해당 촬영을 만들 때 저장한 설정이 적용됩니다.</p><form id="config" class="panel"><div class="cols"><div><h2>이보토 연결</h2><label>프리셋 이름<input name="preset" value="'+h(a.preset)+'" placeholder="이보토에서 등록한 이름"></label><p>이 Mac의 이보토에서 해당 프리셋으로 자동 입출력을 한 번 설정하세요. 입력·출력 폴더를 각각 연결하고 이름을 유지한 정방향 RGB JPG로 내보냅니다.</p><code>'+h(a.hot)+'</code><br><button type="button" id="hot">작업 폴더 열기</button></div><div><h2>기본 동작</h2>'+check('raw',a.raw,'촬영본부터 시작')+check('auto',a.auto,'완전 자동 진행')+check('arm',a.arm,'팔 윤곽 보정 허용')+(check('trap',a.trap,'어깨 끝을 고정하고 승모근 곡선 시안 만들기')+check('waist',a.waist,'가림 없는 허리 윤곽 보정 허용'))+check('detail',a.detail,'국소 잡티와 접힘 명암 조절 허용')+'<label>브랜드 지침<textarea name="guide" rows="4" maxlength="1600">'+h(a.guide)+'</textarea></label><small>지침은 선택한 AI의 분석과 대화 지시문에 포함됩니다.</small></div></div><hr><button class="primary">'+h(brandLabel())+' 설정 저장</button></form><div class="panel"><h2>설치된 프로그램</h2><div class="buttons">'+Object.entries(state.tools).map(([k,v])=>'<span class="'+(v?'accent':'warm')+'">'+k+' '+(v?'✓':'미확인')+'</span>').join('　')+'</div><p>설치 경로 확인 결과입니다. 로그인과 사용 권한은 각 프로그램에서 확인합니다.</p></div>'
  $('config').insertAdjacentHTML('beforebegin','<button id="editBrands">브랜드 추가 및 관리</button>');$('editBrands').onclick=brandPanel
  $('hot').onclick=()=>api('hot');$('config').onsubmit=async e=>{e.preventDefault();const f=e.target;await api('config',{settings:{preset:f.preset.value,guide:f.guide.value,arm:f.arm.checked,trap:!!f.trap?.checked,waist:!!f.waist?.checked,auto:f.auto.checked,raw:f.raw.checked,detail:f.detail.checked}});toast(brandLabel()+' 설정을 저장했습니다.');go('settings')}
 }
@@ -167,7 +167,7 @@ $('stop').onclick=()=>stop(active)
 all('[data-cli]').forEach(button=>button.onclick=async()=>{
  const which=button.dataset.cli
  if(!terms[which]){
- if(!confirm(project+'에서 '+which+' 실행을 허용하시겠습니까? 서버 Mac의 계정 권한으로 실행되며 입력과 첨부는 해당 서비스로 전송될 수 있습니다.'))return
+ if(!confirm(project+'에서 '+which+' 실행을 허용하시겠습니까? 이 Mac의 계정 권한으로 실행되며 입력과 첨부는 해당 서비스로 전송될 수 있습니다.'))return
  if(!Object.keys(terms).length)$('term').replaceChildren()
  const el=document.createElement('div'),term=new Terminal({fontSize:13,theme:{background:'#101213'}}),fit=new FitAddon.FitAddon()
  $('term').append(el);term.loadAddon(fit);term.open(el)
@@ -229,7 +229,7 @@ $('grade').onclick=async()=>{
 
 $('ps').onclick=async()=>{
  const r=selected
- pop('포토샵 상세 작업 · '+r.num,'<p>서버 Mac의 포토샵에서 별도 작업용 PSD를 엽니다. 보정 폴더 안에서 수정하고 폴더를 접은 뒤 저장하고 닫으세요. 검사를 통과하면 직전본을 보관하고 JPG와 검수 화면을 함께 갱신합니다.</p><button id="prep">작업용 PSD 열기</button><code id="copy"></code><label>수정 내용<textarea id="psnote" maxlength="300" placeholder="예를 들어 베일 결 유지, 왼쪽 승모근 연결"></textarea></label><button id="commit" class="primary">검사 후 수정 반영</button>')
+ pop('포토샵 상세 작업 · '+r.num,'<p>이 Mac의 포토샵에서 별도 작업용 PSD를 엽니다. 보정 폴더 안에서 수정하고 폴더를 접은 뒤 저장하고 닫으세요. 검사를 통과하면 직전본을 보관하고 JPG와 검수 화면을 함께 갱신합니다.</p><button id="prep">작업용 PSD 열기</button><code id="copy"></code><label>수정 내용<textarea id="psnote" maxlength="300" placeholder="예를 들어 베일 결 유지, 왼쪽 승모근 연결"></textarea></label><button id="commit" class="primary">검사 후 수정 반영</button>')
  $('prep').onclick=async()=>{$('copy').textContent='준비 중…';const x=await api('ps-stage',{k:r.k});$('copy').textContent=x.path}
  $('commit').onclick=async e=>{
  if(!$('psnote').value.trim())return alert('수정 내용을 입력하세요.')

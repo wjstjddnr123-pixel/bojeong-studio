@@ -39,7 +39,7 @@ def create(q,b,attached=None):
         name=q['date']+'_'+b;dest=path(name)
         need(not (ROOT/name).exists() and not dest.exists(),'이미 있는 촬영일입니다. 날짜를 확인하세요.')
         f=Path(q['folder'].strip()).expanduser()
-        need(f.is_absolute() and f.is_dir() and not f.is_symlink(),'서버 Mac에 있는 폴더를 지정하세요.')
+        need(f.is_absolute() and f.is_dir() and not f.is_symlink(),'이 Mac에 있는 폴더를 지정하세요.')
         f=f.resolve()
         need(f!=ROOT and f not in ROOT.parents and (CFG not in [f,*f.parents] or (attached is not None and f==attached.resolve() and attached.parent==WORK/b/"첨부입력")) and not any(z in [f,*f.parents] for z in srv.projects.values()),'별도 촬영본 폴더를 선택하세요.')
         prefs=profile(b)
@@ -98,6 +98,9 @@ def stage(a,row,src):
         clone(src,wd/'input.jpg')
         for p,n in [(ps,'out.psd'),(j,'out.jpg'),(wd/'input.jpg','input.jpg')]:os.replace(p,dest/n)
         row['result']=cfg;save(a)
+def embedded_script(s):
+    # Existing review pages also need to use the Mac bridge for annotation saves.
+    return re.sub(r"location.protocol==='http:'\s*&&\s*location.hostname==='127.0.0.1'", "(location.protocol==='bojeong:' || (location.protocol==='http:' && location.hostname==='127.0.0.1'))",s)
 def template(a,out,rows,meta,areas,questions):
     name=a['name'];b=a['brand'];slug=name[:4]+('L' if b==L else 'V' if b==V else b)
     data=out/'HTML/자료';view=data/'비교'

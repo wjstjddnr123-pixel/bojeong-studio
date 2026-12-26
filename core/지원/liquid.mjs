@@ -103,7 +103,7 @@ async function change(){
   }
   state=versions[selected()];update();
   if(requested){let next=requested;requested=false;enter(next)}
- }catch(e){if(ticket===token){msg('리퀴파이 서버 연결 실패 · 새로고침해 주세요.');toggle.title=report.textContent}}
+ }catch(e){if(ticket===token){msg('리퀴파이 연결 실패 · 새로고침해 주세요.');toggle.title=report.textContent}}
 }
 function enter(side=selected()){
  if(busy)return;

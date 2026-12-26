@@ -70,23 +70,23 @@ function loadDesktop(){
 function nativeCall(action){
  const handler=window.webkit?.messageHandlers?.studio
  if(handler)handler.postMessage(action)
- else pop('서버 Mac에서 실행','<p>'+h(computer?.host)+'의 보정스튜디오 앱에서 이 기능을 이용하세요. 현재 버전은 '+h(computer?.version)+'입니다.</p>')
+ else pop('이 Mac에서 실행','<p>'+h(computer?.host)+'의 보정스튜디오 앱에서 이 기능을 이용하세요. 현재 버전은 '+h(computer?.version)+'입니다.</p>')
 }
 function updateState(busy){updating=busy;const button=$('updateApp');if(button){button.disabled=busy;button.innerHTML=icon('refresh')+(busy?'확인 중…':'업데이트')}}
 function serverBadge(){
  if(!$('macName')||!computer)return
- $('macName').title=computer.host+' · '+location.host
+ $('macName').title=computer.host+' · GitHub 배포 설정'
  $('macName').textContent=computer.host
 }
 function desktopHeader(){
  const top=$('top');top.querySelector('.local')?.remove()
- top.insertAdjacentHTML('afterbegin','<button id="macName" class="local">서버 Mac</button><button id="psLink"><b>Ps</b> Photoshop</button>')
+ top.insertAdjacentHTML('afterbegin','<button id="macName" class="local">이 Mac</button><button id="psLink"><b>Ps</b> Photoshop</button>')
  top.insertAdjacentHTML('beforeend','<button id="updateApp"></button>')
  serverBadge();updateState(updating);showPS()
  $('updateApp').onclick=()=>nativeCall('update')
  $('macName').onclick=()=>{
- pop('작업 서버','<section class="device"><h3>'+h(computer?.host)+'</h3><code>'+h(location.origin)+'</code><p>서버 Mac에서 사진을 저장하고 Photoshop을 실행합니다. 앱을 닫으면 서버도 종료됩니다. 다른 Mac은 SSH 터널로 접속하세요.</p><code>'+h(computer?.root)+'</code><div class="buttons"><button id="revealRoot">작업실 열기</button><button id="authCode">접속 코드 보기</button></div><hr><h3>보정스튜디오 '+h(computer?.version)+'</h3><p>앱 업데이트는 GitHub에서 가져옵니다.</p><button id="setRepo">GitHub 저장소 설정</button></section>')
- $('setRepo').onclick=()=>nativeCall('repo');$('authCode').onclick=()=>nativeCall('code');$('revealRoot').onclick=()=>nativeCall('show')
+ pop('작업실과 GitHub','<section class="device"><h3>'+h(computer?.host)+'</h3><code>이 Mac에서 직접 실행</code><p>이 Mac에서 Photoshop과 직접 연결합니다. 다른 Mac은 설치본을 받아 별도로 사용하세요.</p><code>'+h(computer?.root)+'</code><div class="buttons"><button id="revealRoot">작업실 열기</button><button id="githubReleases">GitHub 릴리스 열기</button></div><hr><h3>보정스튜디오 '+h(computer?.version)+'</h3><p>GitHub에서 앱과 서명을 받습니다. 이 작업실의 사진과 학습 자료는 GitHub에 전송하지 않습니다.</p><button id="setRepo">GitHub 저장소 설정</button></section>')
+ $('setRepo').onclick=()=>nativeCall('repo');$('githubReleases').onclick=()=>nativeCall('releases');$('revealRoot').onclick=()=>nativeCall('show')
  }
  $('psLink').onclick=psPanel
 }
