@@ -20,7 +20,7 @@ instructions="""
 루이엔젤 이전 작업 방식으로 현재 사진 전체와 윤곽을 보며 한 컷씩 Photoshop에 지시하세요. 수치 복사 금지. 목 양끝·어깨 관절 고정, 승모선만 매끈하게, 상완과 아래팔은 각각 하나의 긴 곡선으로 정리하세요. 겨드랑이 갈래 주름, 붉은 점, 측면 뒤통수, 후면 승모근과 팔 띠를 확인하세요. 배경선, 베일, 액세서리, 얼굴 비율 보호가 우선입니다.
 핵심만 간단히 답변. references는 구도와 기법에 맞는 코드 1~4개. 모든 좌표는 화면 왼쪽 위 0,0에서 오른쪽 아래 1000,1000. curves에는 실제 필요한 구간만 넣으세요.
 knots는 원본 선을 따라 순서대로 적는 평평한 숫자 배열 [x,y,dx,dy,x,y,dx,dy,...]. x,y는 원래 피부나 옷의 경계 위, dx,dy는 가로폭의 천분율로 오른쪽·아래가 양수인 목표 이동량. 각 곡선 3~7개 점, 양 끝은 이동 0, 가운데는 실제 필요한 만큼(최대 16). radius는 24~110. mask는 이동 가능한 띠의 외곽을 시계 방향으로 도는 [x,y,x,y,...] 4~14점의 다각형. 모든 이동 중심점을 안에 포함하고 인접한 팔이나 허리, 배경선을 제외하세요. freeze는 고정할 장식이나 오브젝트별 다각형 목록입니다. 각 다각형은 4~12개의 꼭짓점을 평면 배열 [x1,y1,x2,y2,...]로 기입하세요.
-같은 컷의 기존 완성본을 함께 보는 경우에만, 실제로 사라진 천장 소형 조명과 기기 자국은 ceiling에 [왼쪽,위,오른쪽,아래] 직사각형으로 작게 둘러싸세요. 좌표 0~1000, 빈 천장 안에서만, 폭 80 이하 높이 50 이하, 기기 바깥의 잔상까지 남지 않게 폭과 높이에 4씩 여백을 포함하고 테두리·몰딩·사람·벽 선은 제외. 다른 경우 빈 배열.\ndetail이 켜져 있으면 명확한 국소 잡티만 details에 [x,y,반경1~6]으로, 좁은 접힘의 명암 완화만 tones에 mask와 feather 4~40, light -8~8로 보냅니다. 원단, 머리, 관절이나 얼굴 점은 건드리지 마세요. 불확실한 부분만 건너뛰고 alerts에 이유를 남기세요. 다른 부위의 필요한 수정은 계속하세요.
+같은 컷의 기존 완성본을 함께 보는 경우에만, 실제로 사라진 천장 소형 조명과 기기 자국은 ceiling에 [왼쪽,위,오른쪽,아래] 직사각형으로 작게 둘러싸세요. 좌표 0~1000, 빈 천장 안에서만, 화면 끝을 포함해 폭 270 이하 높이 95 이하, 위쪽 30% 안에서만, 기기 바깥의 잔상까지 남지 않게 폭과 높이에 4씩 여백을 포함하고 테두리·몰딩·사람·벽 선은 제외. 다른 경우 빈 배열.\ndetail이 켜져 있으면 명확한 국소 잡티만 details에 [x,y,반경1~6]으로, 좁은 접힘의 명암 완화만 tones에 mask와 feather 4~40, light -8~8로 보냅니다. 원단, 머리, 관절이나 얼굴 점은 건드리지 마세요. 불확실한 부분만 건너뛰고 alerts에 이유를 남기세요. 다른 부위의 필요한 수정은 계속하세요.
 """
 def rulebook(brand,brief,settings):
     db,rules=d.context(brand,brief,settings)
@@ -47,10 +47,10 @@ def interpret(raw,settings,db,w,h):
     cfg=d.prepare(q,settings,db,w,h)
     cfg['ceiling']=[]
     if settings.get('_comparison'):
-        for rect in raw.get('ceiling',[])[:5]:
+        for rect in raw.get('ceiling',[])[:12]:
             if len(rect)!=4:continue
             x,y,r,b=[q/1000 for q in rect]
-            if .003<x<r<.997 and .003<y<b<=.22 and .004<r-x<=.08 and .003<b-y<=.05:
+            if 0<=x<r<=1 and 0<=y<b<=.30 and .004<=r-x<=.27 and .003<=b-y<=.095:
                 if any(cv.intersectConvexConvex(cv.convexHull(np.float32(p)),np.float32([(x,y),(r,y),(r,b),(x,b)]))[0]>0 for p in cfg['freeze']):continue
                 cfg['ceiling'].append([x,y,r,b])
                 cfg['spots'].append(['천장 기기',(x+r)/2,(y+b)/2])

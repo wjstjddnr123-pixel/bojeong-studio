@@ -29,6 +29,8 @@ def inspect_protection(cfg,lab,old,new,sections,detail):
         cv.circle(allowed,(xx,yy),round(r*w*2)+3,1,-1)
         a=old[yy-5:yy+6,xx-5:xx+6];b=new[yy-5:yy+6,xx-5:xx+6]
         if a.std()>4 and b.std()<a.std()*.48:bad.add('잡티')
+    for shape in cfg.get('healing',[]):
+        cv.fillPoly(allowed,[np.int32(np.array(shape)*[w,h])],1)
     for tone in cfg['tones']:
         m=np.zeros_like(lab)
         cv.fillPoly(m,[np.int32(np.array(tone['region'])*[w,h])],1)

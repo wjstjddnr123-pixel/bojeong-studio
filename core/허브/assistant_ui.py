@@ -15,7 +15,7 @@ def codex_rates(exe,models=False):
     with subprocess.Popen([exe,'app-server'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=env(),cwd=WORK,bufsize=0)as p:
         try:
             def send(msg):p.stdin.write((dump(msg)+'\n').encode())
-            send(dict(id=1,method='initialize',params=dict(clientInfo=dict(name='bojeong_studio',title='Bojeong Studio',version='1.2.0'))))
+            send(dict(id=1,method='initialize',params=dict(clientInfo=dict(name='bojeong_studio',title='Bojeong Studio',version='1.2.3'))))
             end=time.monotonic()+9;buf=b''
             while time.monotonic()<end:
                 if not select.select([p.stdout],[],[],.4)[0]:continue

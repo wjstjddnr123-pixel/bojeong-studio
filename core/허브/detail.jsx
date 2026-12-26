@@ -76,17 +76,20 @@
      doc.selection.select([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]]);doc.selection.invert();doc.selection.clear();doc.selection.deselect();
     }
    }
+   function healSelection(){
+       var fill=new ActionDescriptor();
+       fill.putEnumerated(charIDToTypeID('Usng'),charIDToTypeID('FlCn'),stringIDToTypeID('contentAware'));
+       fill.putUnitDouble(charIDToTypeID('Opct'),charIDToTypeID('#Prc'),100);
+       fill.putEnumerated(charIDToTypeID('Md  '),charIDToTypeID('BlnM'),charIDToTypeID('Nrml'));
+       executeAction(charIDToTypeID('Fl  '),fill,DialogModes.NO);
+   }
    if(a.ceiling && a.ceiling.length){
      stamp('천장 · 소형 기기');
      for(var ci=0;ci<a.ceiling.length;ci++){
        var box=a.ceiling[ci],x1=box[0]*a.w,y1=box[1]*a.h,x2=box[2]*a.w,y2=box[3]*a.h;
        doc.selection.select([[x1,y1],[x2,y1],[x2,y2],[x1,y2]],SelectionType.REPLACE,0,true);
        doc.selection.feather(Math.max(1,Math.min(4,(x2-x1)/12)));
-       var fill=new ActionDescriptor();
-       fill.putEnumerated(charIDToTypeID('Usng'),charIDToTypeID('FlCn'),stringIDToTypeID('contentAware'));
-       fill.putUnitDouble(charIDToTypeID('Opct'),charIDToTypeID('#Prc'),100);
-       fill.putEnumerated(charIDToTypeID('Md  '),charIDToTypeID('BlnM'),charIDToTypeID('Nrml'));
-       executeAction(charIDToTypeID('Fl  '),fill,DialogModes.NO);
+       healSelection();
        doc.selection.deselect();
      }
    }
@@ -99,6 +102,17 @@
          doc.selection.feather(Math.max(.6,r*.25));patch.applyMedianNoise(Math.max(2,Math.round(r*.85)));doc.selection.deselect();
        }
    }
+   if(a.healing && a.healing.length){
+     stamp('피부 · 국소 정리');
+     for(var hi=0;hi<a.healing.length;hi++){
+       var shape=a.healing[hi],poly=[];
+       for(var pi=0;pi<shape.length;pi++)poly.push([shape[pi][0]*a.w,shape[pi][1]*a.h]);
+       doc.selection.select(poly,SelectionType.REPLACE,0,true);
+       doc.selection.feather(Math.max(1,Math.min(3,a.w*.0008)));
+       healSelection();
+       doc.selection.deselect();
+     }
+   }
    for(var j=0;a.tones && j<a.tones.length;j++){
      var tone=a.tones[j],path=[];
      var tLayer=stamp('명암 · '+tone.part);
@@ -110,6 +124,13 @@
      tLayer.blendMode=BlendMode.LUMINOSITY;
    }
    if(a.factor)warp(a,(a.manual?'직접 적용 | ':'13 | ')+a.name);
+   if(a.referenceCurve && a.referenceCurve.length){
+     var spatial=new PNGSaveOptions();spatial.compression=1;spatial.interlaced=false;
+     doc.saveAs(File(a.spatial),spatial,true,Extension.LOWERCASE);
+     var adjust=stamp('밝기 · 동일 컷 기준 곡선');
+     adjust.adjustCurves(a.referenceCurve);
+     adjust.blendMode=BlendMode.LUMINOSITY;
+   }
    if(group.layers.length>1)seed.remove();else {seed.name='추가 수정 보류';seed.visible=false;}
    if(doc.layers.length!==2||group.name!='보정')throw Error("nesting");
    doc.activeLayer=group;executeAction(stringIDToTypeID('collapseAllGroupsEvent'),undefined,DialogModes.NO);
