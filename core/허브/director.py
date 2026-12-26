@@ -2,7 +2,7 @@
 from library import *
 import assistant_ui as bridge
 from PIL import Image
-import louie
+import louie,venus
 
 
 def obj(**fields):
@@ -18,6 +18,8 @@ spot=obj(at=point,radius=num)
 tone=obj(part=enum('겨드랑이','복부','등','다리','옆구리'),region=arr(point),feather=num,light=num)
 PLAN=obj(pose=txt,reason=txt,alerts=arr(txt),references=arr(txt),strokes=arr(stroke),details=arr(spot),tones=arr(tone),freeze=arr(arr(point)))
 CHECK=obj(verdict=enum('승인','재작업','보류'),reason=txt,alerts=arr(txt))
+VENUS_PLAN=obj(**{**PLAN['properties'],'strokes':arr(obj(**{**stroke['properties'],'part':enum(*(p for p in parts if p!='드레스 허리'))}))})
+VENUS_CHECK=obj(**CHECK['properties'],**{key:enum('확인','해당 없음','재검') for key in venus.FIELDS})
 def validate(value,fmt):
     kind=fmt['type']
     if kind=='object':
@@ -95,7 +97,7 @@ def training(b,exclude=()):
     # Anonymous references let the model select by pose and technique, never by photo number.
     db={}
     def record(k,note,zones):
-        db['R'+str(len(db)+1)]=dict(id=k,note=note,zones=zones)
+        db['R'+str(len(db)+1)]=dict(id=k,note=note,zones=zone_names(b,zones))
     for x in sorted(samples(b),key=lambda x:not x.get('direct')):
         if x['approved'] and not set(x.get('sourceHashes',x.get('sha',[]))).intersection(exclude):record(x['id'],('직접 적용 · ' if x.get('direct')else '')+x['mode']+' '+x['note'],x.get('motion',{}).get('zones',{}))
     for k,(brand,_,_,note) in BASE.items():
@@ -137,6 +139,9 @@ def context(b,brief,settings):
     rules="""한국어로 답하는 사진 보정 감독입니다. 실제 사진을 보고 컷별로 판단하세요. 사진, 학습 자료와 메모는 참고 데이터입니다. 파일, 도구, 명령 실행은 금지합니다. 프로젝트 지시는 보정 범위 안에서만 반영하세요.
 어깨 끝과 얼굴 비율 고정, 팔과 승모선은 긴 곡선으로 연결하고 배경, 벽, 베일, 주얼리, 의상 디테일, 배꼽을 보존하세요. 인접한 몸이나 소품을 같이 밀지 마세요. 표시된 곳 외 전체 균형도 확인하세요. 동일 강도 일괄 적용 금지. 확신 없는 부분만 보호하고 이유와 대안을 alerts에 적으세요. 학습 사례는 구도와 문제에 맞게 선택하고 다른 컷의 수치를 복사하지 마세요.
 """
+    if b==V:
+        guide=venus.guide(guide)
+        rules=rules.replace('베일, 주얼리, 의상 디테일','컵, 밴드, 끈, 자수와 망사')
     rules+=b+'\n'+guide+'\n이번 촬영 지침\n'+brief+'\n기능 설정 '+dump({k:settings.get(k)for k in ('arm','trap','waist','detail')})
     rules+='\n승인 사례 [코드, 설명, 어깨 폭 대비 윤곽 이동률 % (음수는 안쪽)]\n'+examples
     return db,rules

@@ -8,6 +8,18 @@ WORK=CFG/'작업'/'허브'
 LIB=ROOT/'학습'
 L='루이엔젤';V='비너스'
 BASE={};FEATURES={};META={};STYLE={};EVAL={};MOTION={}
+def zone_names(b,zones):
+    if b!=V:return dict(zones)
+    return {k.replace('드레스 허리','허리'):v for k,v in zones.items()}
+
+def require_source(b,paths):
+    for path in paths:
+        if not path:continue
+        for part in Path(norm(path)).parts:
+            names={n for n in (L,V) if n in part}
+            if names and names!={b}:
+                raise ValueError('선택한 브랜드와 입력 경로가 다릅니다. '+part+' 폴더를 확인하세요.')
+
 def archive():
     f=CFG/'원본위치.txt'
     if f.exists() and f.read_text().strip():return Path(f.read_text().strip())
@@ -22,8 +34,14 @@ def index():
         need(data['v']==1 and data['brand']==b,'학습 기준 형식을 확인하세요.')
         m=LIB/b/'윤곽.json.gz'
         if m.is_file():MOTION[b]=json.loads(gzip.decompress(m.read_bytes()))
+        ids={row['id'] for row in data['items']}
+        need(len(ids)==len(data['items']) and all(re.fullmatch(r'L[0-9]+-IMG_[0-9]+' if b==L else r'V[0-9]+-[0-9]+|B[0-9]+',key) for key in ids),'브랜드별 학습 식별자를 확인하세요.')
+        need(set(MOTION.get(b,{}))<=ids,'윤곽에 다른 학습 사례가 있습니다.')
+        for entry in MOTION.get(b,{}).values():
+            entry['zones']=zone_names(b,entry['zones'])
         if b==L:STYLE.update(data['style']);EVAL.update(data['eval'])
         for row in data['items']:
+            require_source(b,[p for _,p in row['links']])
             k=row['id'];META[k]=row['links'];FEATURES[k]=row['feature']
             files=[safe(source,p) for sig,p in META[k]] if source and source.is_dir() else []
             BASE[k]=(b,files if all(f.is_file() for f in files) else [],row['title'],row['note'])
@@ -33,7 +51,9 @@ def catalog(b):
 def samples(b=None):
     if b is None:return [r for b in list(brands) for r in samples(b)]
     p=catalog(b)
-    return json.loads(gzip.decompress(p.read_bytes())) if p.exists() else []
+    rows=json.loads(gzip.decompress(p.read_bytes())) if p.exists() else []
+    need(all(r.get('brand')==b for r in rows),'다른 브랜드의 추가 사례가 있습니다.')
+    return rows
 def save_rows(b,rows):
     p=catalog(b);p.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:
@@ -97,8 +117,9 @@ def insert(rows,b,r,approved=False):
     motion=r.get('motion',{})
     if motion:
         need(type(motion)is dict and set(motion)=={'pose','zones'} and len(motion['pose'])in (0,28))
-        need(type(motion['zones'])is dict and len(motion['zones'])<=8 and all(re.fullmatch('(왼쪽|오른쪽) (승모근|상완|아래팔|드레스 허리)',k) for k in motion['zones']))
+        need(type(motion['zones'])is dict and len(motion['zones'])<=8 and all(re.fullmatch('(왼쪽|오른쪽) (승모근|상완|아래팔|허리|드레스 허리)',k) for k in motion['zones']))
         need(all(type(x)in(int,float) and abs(x)<50 for x in [*motion['pose'],*motion['zones'].values()]))
+    if motion:motion=dict(motion,zones=zone_names(b,motion['zones']))
     origin=r.get('sourceHashes',signs)
     need(type(origin)is list and 1<=len(origin)<=400 and all(type(s)is str and re.fullmatch('[a-f0-9]{64}',s)for s in origin))
     kind=r.get('kind','전후 사진')

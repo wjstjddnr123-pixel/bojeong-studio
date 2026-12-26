@@ -16,6 +16,7 @@ def digest(value):return hashlib.sha256(dump(value).encode()).hexdigest()
 def data(n):
     published=n in p.srv.projects
     a={} if n=='1219_비너스_2' else read(p.path(n)/'작업.json',{})
+    if a:p.validate_brand(a)
     src={r['k']:r for r in a.get('rows',[]) if r.get('result')}
     need(published or a,'등록된 프로젝트를 선택하세요.')
     day=p.srv.projects[n] if published else p.path(n)/'진행검수'

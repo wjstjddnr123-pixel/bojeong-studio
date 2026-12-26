@@ -14,7 +14,7 @@ def link(b,role,folder):
     if folder:
         p=Path(folder).expanduser()
         need(p.is_absolute() and p.is_dir() and not p.is_symlink(),'Mac의 사진 폴더를 선택하세요.')
-        p=p.resolve();need(p not in [LIB,*LIB.parents] and LIB not in p.parents,'학습 폴더와 사진을 분리해 주세요.')
+        p=p.resolve();require_source(b,[p]);need(p not in [LIB,*LIB.parents] and LIB not in p.parents,'학습 폴더와 사진을 분리해 주세요.')
         other=cfg['export' if role=='original' else 'original']
         if other:
             q=Path(other);need(p!=q and p not in q.parents and q not in p.parents,'원본과 추출은 별도 폴더를 선택하세요.')

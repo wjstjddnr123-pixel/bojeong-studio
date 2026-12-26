@@ -165,6 +165,7 @@ function answerPanel(j){
 }
 function queue(){
  body.innerHTML='<h1>작업 현황</h1><p>각 폴더의 첫 컷을 대표로 선택합니다. 완료된 촬영은 왼쪽 프로젝트에 표시됩니다.</p>'
+ for(const item of state.blocked||[])body.innerHTML+='<section class="panel"><strong>'+h(item.name)+' · 브랜드 불일치로 중지</strong><p>'+h(item.why)+' 기존 시안은 보존했습니다.</p></section>'
  if(!state.jobs.length)body.innerHTML+='<div class="panel">진행 중인 작업이 없습니다.</div>'
  for(const j of state.jobs){
  const ready=j.rows.filter(r=>r.result),flag=ready.filter(reviewNeeded)
@@ -258,7 +259,7 @@ $('grade').onclick=async()=>{
  const q=await api('grade',{k:r.k})
  const addr='/version?project='+enc(project)+'&k='+r.k+'&side='
  const refs=q.refs.map(ref=>({...ref,...state.cases.find(i=>i.id===ref.id)})).filter(x=>x.stages)
- const subject=!['루이엔젤','비너스'].includes(b)?'브랜드 지침과 원본, 의상과 배경 확인':b==='루이엔젤'?'양팔·승모근과 어깨 끝을 보고 벽·베일·장식을 마지막에 확인':'팔·겨드랑이와 의상·골반 선을 보고 오브젝트 왜곡 확인'
+ const subject=!['루이엔젤','비너스'].includes(b)?'브랜드 지침과 원본, 의상과 배경 확인':b==='루이엔젤'?'양팔·승모근과 어깨 끝을 보고 벽·베일·장식을 마지막에 확인':'피부 음영, 튀어나온 살, 몸매 라인, 실오라기와 자연스러운 곡선을 확인하고 배경과 제품을 보호'
  const qa=q.qa
  const prompt=[subject,!['루이엔젤','비너스'].includes(b)?'윤곽과 피부결, 번짐, 의상 디테일을 확인':b==='루이엔젤'?'같은 자세와 드레스의 곡선, 후면, 피부결과 번짐 확인':'배꼽과 복부 명암, 눌린 자국, 자수와 실밥 확인','원본·직전·최종을 전체 및 100%로 대조하고 납품 승인']
  function panel(k){

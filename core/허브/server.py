@@ -57,7 +57,9 @@ def board(b):
         r['indices']=[i for i in range(3) if (r['id'],i) in refs]
         r['linked']=2 in r['indices']
         r['stages']=['원본','이보토','추출 완성본']
-    return dict(paths=sources.paths(b),usage=sum(p.stat().st_size for p in (LIB/b).glob("*") if p.is_file()),projects=projs,settings=profile(b),cases=cardlist,jobs=[snapshot(j) for j in jobs(b)],tools=dict(codex=bool(client('codex')),claude=bool(client('claude')),node=bool(shutil.which('node')),photoshop=bool(list(Path('/Applications').glob('Adobe Photoshop*'))),evoto=bool(list(Path('/Applications').glob('*Evoto*')))))
+    blocked=[]
+    permitted=jobs(b,blocked)
+    return dict(blocked=blocked,paths=sources.paths(b),usage=sum(p.stat().st_size for p in (LIB/b).glob("*") if p.is_file()),projects=projs,settings=profile(b),cases=cardlist,jobs=[snapshot(j) for j in permitted],tools=dict(codex=bool(client('codex')),claude=bool(client('claude')),node=bool(shutil.which('node')),photoshop=bool(list(Path('/Applications').glob('Adobe Photoshop*'))),evoto=bool(list(Path('/Applications').glob('*Evoto*')))))
 def api(q,sid):
     op=q['op']
     if op=='brands':return [dict(r,profile=profile(r['id'])) for r in brandmgr.listing()]

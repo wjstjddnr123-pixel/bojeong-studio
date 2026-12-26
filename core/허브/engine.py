@@ -45,6 +45,10 @@ def process(f,brand_name,wd,key,ai,brief,settings=None,progress=lambda stage:Non
         return blind.process(f,wd,key,brief,settings,progress,w,h)
     # Other brands keep their brush workflow without a reference image.
     start=time.monotonic()
+    is_venus=brand_name==V
+    if is_venus:
+        import venus
+        settings=dict(settings,_exclude=[*settings.get('_exclude',()),sha(f)])
     db,rules,review=director.reference(brand_name,brief,settings)
     history=[];images=[f];feedback=''
     scale=min(1,1600/max(w,h))
@@ -57,12 +61,14 @@ def process(f,brand_name,wd,key,ai,brief,settings=None,progress=lambda stage:Non
         return value
     for i in range(2):
         progress('AI 사진 분석' if i==0 else 'AI 보정 재설계')
-        plan=timed('analysis',director.call,wd,images,rules+director.INSTRUCTIONS+feedback,director.PLAN,settings)
+        plan=timed('analysis',director.call,wd,images,rules+director.INSTRUCTIONS+feedback,director.VENUS_PLAN if is_venus else director.PLAN,settings)
         cfg=director.prepare(plan,settings,db,w,h)
         ps,j,bad=timed('photoshop',render_plan,f,brand_name,wd,key,cfg,lab,progress,i)
         progress('AI 전후 검수')
         prompt=review+'\n사진 1은 입력, 사진 2는 이번 시안입니다. 몸선과 어깨, 피부와 제품의 디테일, 배경과 소품 손상을 순서대로 확인하세요. 미흡하면 재작업, 안전한 수정이 어려우면 보류, 충분한 결과만 승인하세요. '+cfg['memo']
-        verdict=timed('review',director.call,wd,[f,j],prompt,director.CHECK,settings)
+        if is_venus:prompt+=venus.REVIEW
+        verdict=timed('review',director.call,wd,[f,j],prompt,director.VENUS_CHECK if is_venus else director.CHECK,settings)
+        if is_venus:venus.check(verdict)
         if bad:verdict.update(verdict='재작업',reason='보호 범위 또는 번짐 검사 실패 · '+', '.join(sorted(bad)))
         history.append(verdict)
         if verdict['verdict']=='승인':break

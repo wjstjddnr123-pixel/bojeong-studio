@@ -11,7 +11,7 @@ def profile(b,q=None):
     f=base/'환경.json'
     defaults=dict(preset='',auto=False,arm=True,detail=False,raw=False,guide=('어깨 끝 고정, 승모선만 완만하게. 베일·보석·벽·후면 확인.' if b==L else '자수와 배꼽을 보존하고 앉은 자세의 힙 확대 금지. 복부 명암이 끊기거나 옷이 휘지 않는지 확인.'))
     if b not in (L,V):defaults.update(guide="원본 색감과 배경을 유지하고 사진별로 필요한 부위만 조정합니다.")
-    defaults.update(trap=b in (L,V),waist=b in (L,V),detail=b==L)
+    defaults.update(trap=b in (L,V),waist=b in (L,V),detail=b in (L,V))
     if q is not None:
         need(all(type(q[k])==type(v) and len(str(q[k]))<=1800 for k,v in defaults.items()))
         atomic(f,dump({k:q[k] for k in defaults}))
@@ -23,19 +23,31 @@ REST={'답변 대기','준비','중단','대표 승인','최종 승인','검수 
 def save(a):
     if a['state'] in REST:a.update(autoResume=False,resumed=False)
     atomic(path(a['name'])/'작업.json',dump(a))
+def validate_brand(a):
+    b=a['brand']
+    need(b==brand(a['name']),'브랜드와 작업 이름이 다릅니다.')
+    require_source(b,(r.get(key) for r in a['rows'] for key in ('src','comparison')))
+
 def get(name):
-    a=read(path(name)/'작업.json');need(a and a['name']==name);return a
+    a=read(path(name)/'작업.json');need(a and a['name']==name);validate_brand(a);return a
 def snapshot(j):
     name=j['name']
     return dict(j,id=identity(j),running=name in active,removing=(path(name)/'삭제요청').exists(),done=name in srv.projects,rows=[{**{k:r[k]for k in ('n','k','stem','sample','src','g','group')},**({'result':dict({k:r['result'].get(k) for k in ('alerts','memo','tag','postReview')},inputOnly=r['result'].get('qa',{}).get('policy') in ('input-only-1','input-only-2'),verdict=(r['result'].get('qa',{}).get('reviews') or [{}])[-1].get('verdict'))} if 'result'in r else {})}for r in j['rows']])
 def identity(a):
     return a.get('id') or hashlib.sha256(dump([a['name'],a['rows'][0]['signature']]).encode()).hexdigest()
-def jobs(b):
+def jobs(b,blocked=None):
     result=[]
     with lock:
         for z in sorted((WORK/b/'작업').glob('*/작업.json'),reverse=True):
             entry=read(z)
-            if entry:result.append(entry)
+            if not entry:continue
+            try:
+                need(entry['brand']==b and entry['name']==norm(z.parent.name),'폴더 이름 불일치')
+                validate_brand(entry)
+            except ValueError as exc:
+                if blocked is not None:blocked.append(dict(name=norm(z.parent.name),why=str(exc)))
+                continue
+            result.append(entry)
     return result
 def create(q,b,attached=None):
     with lock:
@@ -54,6 +66,7 @@ def create(q,b,attached=None):
             need(q.get('base') in ('original','final'),'보정 완료 폴더입니다. 시작 단계를 선택하세요.')
             need(not q['raw'],'보정 완료 폴더는 이보토 완료본 모드에서 선택하세요.')
         else:need(not pair,'기존 완료본 폴더를 확인하세요.')
+        require_source(b,[f])
         prefs=profile(b)
         need(q.get('ai') is True,'승인한 연결 AI로만 작업합니다. 사진 전송을 확인하세요.')
         if q.get('ai') is True:
@@ -77,6 +90,7 @@ def create(q,b,attached=None):
             seen.add((g,stem.lower()))
             rows.append(dict(k=k,n=n,g=g,stem=stem,group=label,src=str(z),sample=sample,signature=[z.stat().st_size,z.stat().st_mtime_ns]))
         need(0<len(rows)<=3000,'지원하는 촬영본 또는 이보토 JPG 1~3,000장을 확인하세요.')
+        require_source(b,(row['src'] for row in rows))
         if pair:pairing.connect(previous,rows,b)
         a=dict(name=name,id=uuid.uuid4().hex,ask=q.get('ask') is True,paired=pair,brand=b,uploaded=bool(attached),mode='전체' if q['auto'] is True else '대표',raw=raw,ai=q['ai'] is True,settings=prefs,rows=rows,state='준비',error='',brief=str(q.get('brief',''))[:1500])
         save(a)
@@ -154,6 +168,7 @@ def template(a,out,rows,meta,areas,questions):
     links=''.join('<a href="'+r['url']+'"><img loading="lazy" width="180" src="자료/thumb/'+r['k']+'.jpg"><br>'+escape(r['num'])+'</a>' for r in rows)
     atomic(out/'HTML/검수.html','<!doctype html><meta charset=utf-8><style>body{background:#131819;color:white;font:15px system-ui}a{display:inline-block;color:white;margin:10px}</style><h1>'+name+'</h1>'+links)
 def publish(a):
+    validate_brand(a)
     name=a['name'];folder=path(name);rows=[];meta={};areas={};questions={}
     with tempfile.TemporaryDirectory(dir=folder) as d:
         out=Path(d)/name;view=out/'HTML/자료/비교'
